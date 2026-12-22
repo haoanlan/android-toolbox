@@ -12,8 +12,8 @@ android {
         applicationId = "com.haoanlan.toolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
     }
 
     signingConfigs {
@@ -75,6 +75,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("com.composables:icons-tabler-outline-android:2.2.1") {
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
     }

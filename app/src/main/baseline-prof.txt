@@ -1,0 +1,4 @@
+# Baseline profile for the toolbox app's own code (startup + first scroll).
+# Compose libraries ship their own profiles; our composables and helpers do not.
+HSPLcom/haoanlan/toolbox/**->**(**)**
+Lcom/haoanlan/toolbox/**;
