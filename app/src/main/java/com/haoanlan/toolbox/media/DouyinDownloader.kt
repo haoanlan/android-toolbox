@@ -1,6 +1,8 @@
 package com.haoanlan.toolbox.media
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,10 +11,18 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 object DouyinDownloader {
     private const val UA =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+    private const val HD_UA =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.212 Safari/537.36"
+    private const val DETAIL_API = "https://www.douyin.com/aweme/v1/web/aweme/detail/?"
+    private const val TTWID_URL = "https://ttwid.bytedance.com/ttwid/union/register/"
+
+    @Volatile
+    private var cachedTtwid: String? = null
 
     data class Media(
         val awemeId: String,
@@ -20,6 +30,7 @@ object DouyinDownloader {
         val author: String,
         val videoUrl: String?,
         val imageUrls: List<String>,
+        val qualityLabel: String? = null,
     )
 
     data class Saved(
@@ -27,17 +38,27 @@ object DouyinDownloader {
         val names: List<String>,
     )
 
+    private data class Quality(
+        val resolution: Int,
+        val bitRate: Int,
+        val isH265: Boolean,
+        val url: String,
+        val label: String,
+    )
+
     suspend fun parse(shareText: String): Media = withContext(Dispatchers.IO) {
         val awemeId = resolveAwemeId(shareText)
+        val detail = runCatching { fetchDetail(awemeId) }.getOrNull()
+        if (detail != null) {
+            val hdMedia = runCatching { fromDetail(awemeId, detail) }.getOrNull()
+            if (hdMedia != null) return@withContext hdMedia
+        }
         val item = fetchItem(awemeId)
         toMedia(awemeId, item)
     }
 
     suspend fun download(context: Context, media: Media): Saved = withContext(Dispatchers.IO) {
-        val rawBase = media.title.ifBlank {
-            media.author.ifBlank { "douyin_${media.awemeId}" }
-        }
-        val base = safeBase(rawBase)
+        val base = baseNameFor(media)
         if (media.imageUrls.isNotEmpty()) {
             val names = mutableListOf<String>()
             media.imageUrls.forEachIndexed { index, url ->
@@ -64,6 +85,55 @@ object DouyinDownloader {
             )
             Saved(video = true, names = listOf(name))
         }
+    }
+
+    suspend fun downloadImageAt(context: Context, media: Media, index: Int): Saved =
+        withContext(Dispatchers.IO) {
+            val url = media.imageUrls.getOrNull(index) ?: throw IOException("这张图片不存在")
+            val base = baseNameFor(media)
+            val name = "${base}_${(index + 1).toString().padStart(2, '0')}.jpg"
+            downloadToMediaStore(
+                context = context,
+                url = url,
+                mime = "image/jpeg",
+                directory = Environment.DIRECTORY_PICTURES,
+                displayName = name,
+            )
+            Saved(video = false, names = listOf(name))
+        }
+
+    suspend fun loadImage(url: String, maxSide: Int): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = true
+            conn.connectTimeout = 15000
+            conn.readTimeout = 20000
+            conn.setRequestProperty("User-Agent", UA)
+            conn.setRequestProperty("Referer", "https://www.douyin.com/")
+            if (conn.responseCode !in 200..299) {
+                conn.disconnect()
+                return@withContext null
+            }
+            val bytes = conn.inputStream.use { it.readBytes() }
+            conn.disconnect()
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide * 2) {
+                sample *= 2
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private fun baseNameFor(media: Media): String {
+        val rawBase = media.title.ifBlank {
+            media.author.ifBlank { "douyin_${media.awemeId}" }
+        }
+        return safeBase(rawBase)
     }
 
     private fun safeBase(raw: String): String {
@@ -128,6 +198,190 @@ object DouyinDownloader {
         return null
     }
 
+    // ---------- HD channel: signed web detail API ----------
+
+    private fun fetchDetail(awemeId: String): JSONObject? {
+        val params = linkedMapOf(
+            "device_platform" to "webapp",
+            "aid" to "6383",
+            "channel" to "channel_pc_web",
+            "pc_client_type" to "1",
+            "version_code" to "290100",
+            "version_name" to "29.1.0",
+            "cookie_enabled" to "true",
+            "screen_width" to "1920",
+            "screen_height" to "1080",
+            "browser_language" to "zh-CN",
+            "browser_platform" to "Win32",
+            "browser_name" to "Chrome",
+            "browser_version" to "130.0.0.0",
+            "browser_online" to "true",
+            "engine_name" to "Blink",
+            "engine_version" to "130.0.0.0",
+            "os_name" to "Windows",
+            "os_version" to "10",
+            "cpu_core_num" to "12",
+            "device_memory" to "8",
+            "platform" to "PC",
+            "downlink" to "10",
+            "effective_type" to "4g",
+            "from_user_page" to "1",
+            "locate_query" to "false",
+            "need_time_list" to "1",
+            "pc_libra_divert" to "Windows",
+            "publish_video_strategy_type" to "2",
+            "round_trip_time" to "0",
+            "show_live_replay_strategy" to "1",
+            "time_list_query" to "0",
+            "whale_cut_token" to "",
+            "msToken" to "",
+            "aweme_id" to awemeId,
+        )
+        val query = params.entries.joinToString("&") { (key, value) ->
+            "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
+        }
+        val aBogus = Abogus.sign(query, HD_UA)
+        val url = DETAIL_API + query + "&a_bogus=" + URLEncoder.encode(aBogus, "UTF-8")
+
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 20000
+        conn.setRequestProperty("User-Agent", HD_UA)
+        conn.setRequestProperty("Referer", "https://www.douyin.com/")
+        conn.setRequestProperty("Accept", "application/json, text/plain, */*")
+        conn.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.8")
+        conn.setRequestProperty("x-tt-argus", "1")
+        ensureTtwid()?.let { conn.setRequestProperty("Cookie", "ttwid=$it") }
+        try {
+            if (conn.responseCode !in 200..299) return null
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (!body.trimStart().startsWith("{")) return null
+            val root = runCatching { JSONObject(body) }.getOrNull() ?: return null
+            return root.optJSONObject("aweme_detail")
+        } catch (t: Throwable) {
+            return null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun ensureTtwid(): String? {
+        cachedTtwid?.let { return it }
+        try {
+            val payload = """{"region":"cn","aid":1768,"needFid":false,"service":"www.ixigua.com","migrate_info":{"ticket":"","source":"node"},"cbUrlProtocol":"https","union":true}"""
+            val conn = URL(TTWID_URL).openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.connectTimeout = 15000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            if (conn.responseCode !in 200..299) {
+                conn.disconnect()
+                return null
+            }
+            val cookies = conn.headerFields.entries
+                .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
+                .flatMap { it.value ?: emptyList() }
+            conn.disconnect()
+            for (cookie in cookies) {
+                val match = Regex("(?:^|;\\s*)ttwid=([^;]+)").find(cookie)
+                if (match != null) {
+                    val value = match.groupValues[1]
+                    cachedTtwid = value
+                    return value
+                }
+            }
+        } catch (t: Throwable) {
+            return null
+        }
+        return null
+    }
+
+    private fun fromDetail(awemeId: String, detail: JSONObject): Media {
+        val imageUrls = parseImages(detail)
+        val video = detail.optJSONObject("video")
+        var videoUrl: String? = null
+        var qualityLabel: String? = null
+
+        if (imageUrls.isEmpty()) {
+            val best = extractBestQuality(video)
+            if (best != null) {
+                videoUrl = best.url
+                qualityLabel = best.label
+            } else {
+                videoUrl = normalizePlayUrl(
+                    firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list")),
+                )
+                qualityLabel = "默认"
+            }
+        }
+        if (videoUrl.isNullOrBlank() && imageUrls.isEmpty()) {
+            throw IOException("作品里没有可下载的视频或图片")
+        }
+        return Media(
+            awemeId = awemeId,
+            title = detail.optString("desc").trim(),
+            author = detail.optJSONObject("author")?.optString("nickname")?.trim().orEmpty(),
+            videoUrl = videoUrl,
+            imageUrls = imageUrls,
+            qualityLabel = qualityLabel,
+        )
+    }
+
+    private fun extractBestQuality(video: JSONObject?): Quality? {
+        val list = video?.optJSONArray("bit_rate") ?: return null
+        var best: Quality? = null
+        for (index in 0 until list.length()) {
+            val entry = list.optJSONObject(index) ?: continue
+            val play = entry.optJSONObject("play_addr") ?: continue
+            val rawUrl = firstUrl(play.optJSONArray("url_list")) ?: continue
+            val h265 = entry.optBoolean("is_h265", false) || entry.optBoolean("is_bytevc1", false)
+            var resolution = minOf(play.optInt("width", 0), play.optInt("height", 0))
+            if (resolution <= 0) {
+                resolution = gearResolution(entry.optString("gear_name"))
+            }
+            val bitRate = entry.optInt("bit_rate", 0)
+            val label = buildString {
+                append(if (resolution > 0) "${resolution}P" else "自适应")
+                if (h265) append(" · H.265")
+            }
+            val cleanUrl = normalizePlayUrl(rawUrl) ?: continue
+            val quality = Quality(
+                resolution = resolution,
+                bitRate = bitRate,
+                isH265 = h265,
+                url = cleanUrl,
+                label = label,
+            )
+            val current = best
+            if (current == null ||
+                quality.resolution > current.resolution ||
+                (quality.resolution == current.resolution && quality.bitRate > current.bitRate)
+            ) {
+                best = quality
+            }
+        }
+        return best
+    }
+
+    private fun gearResolution(gearName: String): Int {
+        val match = Regex("(?:^|_)(\\d{3,4})(?:_|$)").find(gearName)
+        return match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    }
+
+    private fun normalizePlayUrl(url: String?): String? {
+        if (url.isNullOrBlank()) return null
+        return url
+            .replace("playwm", "play")
+            .replace("ratio=540p", "ratio=1080p")
+            .replace("ratio=720p", "ratio=1080p")
+    }
+
+    // ---------- Fallback channel: share page _ROUTER_DATA ----------
+
     private fun fetchItem(awemeId: String): JSONObject {
         var lastError = ""
         for (kind in listOf("video", "note", "slides")) {
@@ -177,51 +431,55 @@ object DouyinDownloader {
 
     private fun toMedia(awemeId: String, item: JSONObject): Media {
         val video = item.optJSONObject("video")
+        val imageUrls = parseImages(item)
         var videoUrl: String? = null
-
-        val bitRates = video?.optJSONArray("bit_rate")
-        if (bitRates != null && bitRates.length() > 0) {
-            var bestUrl: String? = null
-            var bestRate = -1
-            for (index in 0 until bitRates.length()) {
-                val entry = bitRates.optJSONObject(index) ?: continue
-                val rate = entry.optInt("bit_rate", 0)
-                val url = firstUrl(entry.optJSONObject("play_addr")?.optJSONArray("url_list"))
-                if (url != null && rate > bestRate) {
-                    bestRate = rate
-                    bestUrl = url
+        var qualityLabel: String? = null
+        if (imageUrls.isEmpty()) {
+            var rawVideoUrl = firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list"))
+            if (rawVideoUrl == null) {
+                val bitRates = video?.optJSONArray("bit_rate")
+                if (bitRates != null) {
+                    for (index in 0 until bitRates.length()) {
+                        val entry = bitRates.optJSONObject(index) ?: continue
+                        val url = firstUrl(entry.optJSONObject("play_addr")?.optJSONArray("url_list"))
+                        if (url != null) {
+                            rawVideoUrl = url
+                            break
+                        }
+                    }
                 }
             }
-            videoUrl = bestUrl
-        }
-        if (videoUrl == null) {
-            videoUrl = firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list"))
-        }
-        videoUrl = videoUrl?.replace("/playwm/", "/play/")
-
-        val imageUrls = mutableListOf<String>()
-        val images = item.optJSONArray("images")
-        if (images != null) {
-            for (index in 0 until images.length()) {
-                val image = images.optJSONObject(index) ?: continue
-                val url = pickImageUrl(image.optJSONArray("url_list"))
-                if (url != null) imageUrls += url
+            videoUrl = normalizePlayUrl(rawVideoUrl)
+            qualityLabel = when {
+                videoUrl == null -> null
+                videoUrl.contains("1080p", ignoreCase = true) -> "1080P"
+                videoUrl.contains("720p", ignoreCase = true) -> "720P"
+                else -> "默认"
             }
         }
-
         if (videoUrl.isNullOrBlank() && imageUrls.isEmpty()) {
             throw IOException("作品里没有可下载的视频或图片")
         }
-
-        val title = item.optString("desc").trim()
-        val author = item.optJSONObject("author")?.optString("nickname")?.trim().orEmpty()
         return Media(
             awemeId = awemeId,
-            title = title,
-            author = author,
+            title = item.optString("desc").trim(),
+            author = item.optJSONObject("author")?.optString("nickname")?.trim().orEmpty(),
             videoUrl = videoUrl,
             imageUrls = imageUrls,
+            qualityLabel = qualityLabel,
         )
+    }
+
+    private fun parseImages(item: JSONObject): List<String> {
+        val images = item.optJSONArray("images") ?: return emptyList()
+        val urls = mutableListOf<String>()
+        for (index in 0 until images.length()) {
+            val image = images.optJSONObject(index) ?: continue
+            val url = pickImageUrl(image.optJSONArray("download_url_list"))
+                ?: pickImageUrl(image.optJSONArray("url_list"))
+            if (!url.isNullOrBlank()) urls += url
+        }
+        return urls
     }
 
     private fun firstUrl(array: JSONArray?): String? {
@@ -248,15 +506,6 @@ object DouyinDownloader {
             }
         }
         return fallback
-    }
-
-    private fun lastUrl(array: JSONArray?): String? {
-        if (array == null) return null
-        for (index in array.length() - 1 downTo 0) {
-            val url = array.optString(index).trim()
-            if (url.startsWith("http")) return url
-        }
-        return null
     }
 
     private fun downloadToMediaStore(
