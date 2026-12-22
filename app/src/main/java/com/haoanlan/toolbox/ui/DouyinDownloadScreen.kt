@@ -4,7 +4,6 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.widget.VideoView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -18,6 +17,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -45,17 +46,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -63,7 +68,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -71,6 +78,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.media.DouyinDownloader
@@ -89,8 +103,8 @@ fun DouyinDownloadScreen(
     var link by rememberSaveable { mutableStateOf("") }
     var parsing by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableStateOf<Float?>(null) }
+    var activeAction by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<UiResult?>(null) }
     var media by remember { mutableStateOf<DouyinDownloader.Media?>(null) }
     var playing by remember { mutableStateOf(false) }
@@ -99,13 +113,13 @@ fun DouyinDownloadScreen(
     val busy = parsing || downloading
 
     fun startDownload(
-        statusText: String,
+        actionKey: String,
         block: suspend (onProgress: (Float) -> Unit) -> DouyinDownloader.Saved,
     ) {
         if (busy) return
         downloading = true
+        activeAction = actionKey
         result = null
-        status = statusText
         progress = 0f
         scope.launch {
             try {
@@ -124,13 +138,15 @@ fun DouyinDownloadScreen(
                 result = UiResult("下载失败：${t.describe()}", true)
             } finally {
                 downloading = false
-                status = null
+                activeAction = null
                 progress = null
             }
         }
     }
 
-    FeatureColumn(modifier = modifier) {
+    val current = media
+    Column(modifier = modifier.fillMaxSize()) {
+        FeatureColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
         AnimatedContent(
             targetState = showInput,
             transitionSpec = {
@@ -234,7 +250,6 @@ fun DouyinDownloadScreen(
             }
         }
 
-        val current = media
         if (current != null) {
             DouyinPreview(
                 media = current,
@@ -244,141 +259,177 @@ fun DouyinDownloadScreen(
                 onTogglePlay = { playing = !playing },
                 onPlaybackEnded = { playing = false },
             )
-
-            AnimatedVisibility(
-                visible = status != null,
-                enter = fadeIn(tween(160)) + expandVertically(tween(220), expandFrom = Alignment.Top),
-                exit = fadeOut(tween(120)) + shrinkVertically(tween(180), shrinkTowards = Alignment.Top),
-            ) {
-                DownloadProgressCard(
-                    statusText = status.orEmpty(),
-                    progress = progress,
-                )
-            }
-
-            if (current.imageUrls.isNotEmpty()) {
-                if (current.imageUrls.size > 1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                startDownload("正在下载当前图片…") { report ->
-                                    DouyinDownloader.downloadImageAt(
-                                        context,
-                                        current,
-                                        selectedImage,
-                                        report,
-                                    )
-                                }
-                            },
-                            enabled = !busy,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
-                            Text("下载当前", fontSize = 13.sp)
-                        }
-                        Button(
-                            onClick = {
-                                startDownload("正在下载 ${current.imageUrls.size} 张图片…") { report ->
-                                    DouyinDownloader.download(context, current, report)
-                                }
-                            },
-                            enabled = !busy,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
-                            Text("下载全部 (${current.imageUrls.size})", fontSize = 13.sp)
-                        }
+        }
+        }
+        if (current != null) {
+            DownloadBottomBar(
+                media = current,
+                busy = busy,
+                progress = progress,
+                activeAction = activeAction,
+                onDownloadCurrent = {
+                    startDownload("current") { report ->
+                        DouyinDownloader.downloadImageAt(context, current, selectedImage, report)
                     }
-                } else {
-                    PrimaryActionButton(
-                        text = "下载图片",
-                        enabled = !busy,
-                        busy = downloading,
-                        onClick = {
-                            startDownload("正在下载图片…") { report ->
-                                DouyinDownloader.downloadImageAt(context, current, 0, report)
-                            }
-                        },
-                    )
-                }
-            } else {
-                PrimaryActionButton(
-                    text = "下载视频",
-                    enabled = !busy,
-                    busy = downloading,
-                    onClick = {
-                        startDownload("正在下载视频…") { report ->
-                            DouyinDownloader.download(context, current, report)
-                        }
-                    },
-                )
-            }
+                },
+                onDownloadAll = {
+                    startDownload("all") { report ->
+                        DouyinDownloader.download(context, current, report)
+                    }
+                },
+                onDownloadVideo = {
+                    startDownload("video") { report ->
+                        DouyinDownloader.download(context, current, report)
+                    }
+                },
+            )
         }
     }
     ResultDialog(result = result, onDismiss = { result = null })
 }
 
 @Composable
-private fun DownloadProgressCard(
-    statusText: String,
+private fun DownloadBottomBar(
+    media: DouyinDownloader.Media,
+    busy: Boolean,
     progress: Float?,
+    activeAction: String?,
+    onDownloadCurrent: () -> Unit,
+    onDownloadAll: () -> Unit,
+    onDownloadVideo: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = statusText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        if (media.imageUrls.size > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ProgressActionButton(
+                    label = "下载当前",
+                    progress = if (activeAction == "current") progress else null,
+                    downloading = activeAction == "current",
+                    primary = false,
+                    enabled = !busy,
+                    onClick = onDownloadCurrent,
                     modifier = Modifier.weight(1f),
                 )
-                if (progress != null) {
-                    Text(
-                        text = "${(progress * 100).roundToInt().coerceIn(0, 100)}%",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            if (progress != null) {
-                LinearProgressIndicator(
-                    progress = { progress.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                ProgressActionButton(
+                    label = "下载全部 (${media.imageUrls.size})",
+                    progress = if (activeAction == "all") progress else null,
+                    downloading = activeAction == "all",
+                    primary = true,
+                    enabled = !busy,
+                    onClick = onDownloadAll,
+                    modifier = Modifier.weight(1f),
                 )
-            } else {
-                LinearProgressIndicator(
+            }
+        } else {
+            val label = if (media.imageUrls.isNotEmpty()) "下载图片" else "下载视频"
+            val action = if (media.imageUrls.isNotEmpty()) "current" else "video"
+            ProgressActionButton(
+                label = label,
+                progress = if (activeAction == action) progress else null,
+                downloading = activeAction == action,
+                primary = true,
+                enabled = !busy,
+                onClick = if (media.imageUrls.isNotEmpty()) onDownloadCurrent else onDownloadVideo,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProgressActionButton(
+    label: String,
+    progress: Float?,
+    downloading: Boolean,
+    primary: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val fraction = (progress ?: 0f).coerceIn(0f, 1f)
+    val baseColor = when {
+        downloading -> primaryColor.copy(alpha = 0.20f)
+        primary -> primaryColor
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val baseTextColor = when {
+        downloading -> MaterialTheme.colorScheme.onSurface
+        primary -> onPrimary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val border = when {
+        downloading -> BorderStroke(1.dp, primaryColor.copy(alpha = 0.5f))
+        primary -> null
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    val text = if (downloading) {
+        "$label ${(fraction * 100).roundToInt().coerceIn(0, 100)}%"
+    } else {
+        label
+    }
+    Box(
+        modifier = modifier
+            .height(52.dp)
+            .clip(shape)
+            .background(baseColor)
+            .then(if (border != null) Modifier.border(border, shape) else Modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (!enabled && !downloading) Modifier.alpha(0.55f) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (downloading && fraction > 0f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        clipRect(right = size.width * fraction) {
+                            this@drawWithContent.drawContent()
+                        }
+                    },
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        .fillMaxSize()
+                        .background(primaryColor),
+                )
+            }
+        }
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = baseTextColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (downloading) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        clipRect(right = size.width * fraction) {
+                            this@drawWithContent.drawContent()
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = onPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -494,35 +545,71 @@ private fun DouyinPreview(
             } else {
                 val previewUrl = media.previewVideoUrl ?: media.videoUrl
                 if (previewUrl != null) {
-                    var videoView by remember(media.awemeId) { mutableStateOf<VideoView?>(null) }
+                    val context = LocalContext.current
+                    val exoPlayer = remember(media.awemeId, previewUrl) {
+                        ExoPlayer.Builder(context).build().apply {
+                            setMediaItem(MediaItem.fromUri(previewUrl))
+                            prepare()
+                        }
+                    }
                     var duration by remember(media.awemeId) { mutableStateOf(0L) }
                     var position by remember(media.awemeId) { mutableStateOf(0L) }
                     var scrubbing by remember(media.awemeId) { mutableStateOf<Long?>(null) }
                     var resumeAfterScrub by remember(media.awemeId) { mutableStateOf(false) }
-                    var lastSeekAt by remember(media.awemeId) { mutableStateOf(0L) }
-                    LaunchedEffect(playing, videoView) {
-                        while (playing) {
-                            val player = videoView
-                            if (player != null) {
-                                val total = player.duration
-                                if (total > 0) duration = total.toLong()
-                                position = player.currentPosition.toLong().coerceIn(0L, duration)
+                    var suppressPollUntil by remember(media.awemeId) { mutableStateOf(0L) }
+                    DisposableEffect(exoPlayer) {
+                        val listener = object : Player.Listener {
+                            override fun onPlaybackStateChanged(playbackState: Int) {
+                                if (playbackState == Player.STATE_ENDED) {
+                                    onPlaybackEnded()
+                                    scrubbing = null
+                                    if (duration > 0L) position = duration
+                                }
                             }
-                            delay(100)
+                        }
+                        exoPlayer.addListener(listener)
+                        onDispose {
+                            exoPlayer.removeListener(listener)
+                            exoPlayer.release()
                         }
                     }
-                    key(media.awemeId) {
-                        VideoPlayerBox(
-                            uri = Uri.parse(previewUrl),
-                            playing = playing,
-                            onVideoView = { player -> videoView = player },
-                            onDuration = { ms -> if (ms > 0L) duration = ms },
-                            onCompleted = {
-                                onPlaybackEnded()
-                                scrubbing = null
-                                if (duration > 0L) position = duration
+                    LaunchedEffect(playing, exoPlayer) {
+                        exoPlayer.playWhenReady = playing
+                    }
+                    LaunchedEffect(exoPlayer) {
+                        while (true) {
+                            val total = exoPlayer.duration
+                            if (total != C.TIME_UNSET && total > 0L) duration = total
+                            if (scrubbing == null &&
+                                SystemClock.uptimeMillis() >= suppressPollUntil
+                            ) {
+                                val current = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                position = if (duration > 0L) {
+                                    current.coerceIn(0L, duration)
+                                } else {
+                                    current
+                                }
+                            }
+                            delay(80)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.Black),
+                    ) {
+                        AndroidView(
+                            factory = { viewContext ->
+                                PlayerView(viewContext).apply {
+                                    useController = false
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    player = exoPlayer
+                                }
                             },
-                            modifier = Modifier.fillMaxWidth(),
+                            update = { view -> view.player = exoPlayer },
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                     val maxDuration = maxOf(duration, 1L)
@@ -530,9 +617,11 @@ private fun DouyinPreview(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             onClick = {
-                                if (!playing && duration > 0L && position >= duration - 80L) {
+                                if ((!playing && duration > 0L && position >= duration - 150L) ||
+                                    exoPlayer.playbackState == Player.STATE_ENDED
+                                ) {
                                     position = 0L
-                                    videoView?.seekTo(0)
+                                    exoPlayer.seekTo(0L)
                                 }
                                 onTogglePlay()
                             },
@@ -563,22 +652,19 @@ private fun DouyinPreview(
                                     resumeAfterScrub = true
                                     onTogglePlay()
                                 }
-                                lastSeekAt = 0L
+                                exoPlayer.pause()
                             },
                             onScrub = { ms ->
                                 scrubbing = ms
                                 position = ms
-                                val now = SystemClock.uptimeMillis()
-                                if (now - lastSeekAt >= 80L) {
-                                    lastSeekAt = now
-                                    videoView?.seekTo(ms.toInt())
-                                }
+                                exoPlayer.seekTo(ms)
                             },
                             onScrubEnd = {
                                 val target = (scrubbing ?: position).coerceIn(0L, maxDuration)
                                 scrubbing = null
                                 position = target
-                                videoView?.seekTo(target.toInt())
+                                suppressPollUntil = SystemClock.uptimeMillis() + 180L
+                                exoPlayer.seekTo(target)
                                 if (resumeAfterScrub) {
                                     resumeAfterScrub = false
                                     onTogglePlay()
@@ -612,6 +698,9 @@ private fun PreviewSeekBar(
     val primary = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val innerColor = MaterialTheme.colorScheme.surface
+    val scrubStart by rememberUpdatedState(onScrubStart)
+    val scrub by rememberUpdatedState(onScrub)
+    val scrubEnd by rememberUpdatedState(onScrubEnd)
     val fraction = if (duration > 0L) {
         (value.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -629,16 +718,16 @@ private fun PreviewSeekBar(
                         return (fractionAt * duration).toLong().coerceIn(0L, duration)
                     }
                     down.consume()
-                    onScrubStart()
-                    onScrub(msAt(down.position.x))
+                    scrubStart()
+                    scrub(msAt(down.position.x))
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         change.consume()
                         if (!change.pressed) break
-                        onScrub(msAt(change.position.x))
+                        scrub(msAt(change.position.x))
                     }
-                    onScrubEnd()
+                    scrubEnd()
                 }
             },
     ) {

@@ -12,8 +12,8 @@ android {
         applicationId = "com.haoanlan.toolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "0.12.4"
+        versionCode = 20
+        versionName = "0.12.5"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -90,6 +90,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.9")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.media3:media3-ui:1.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.composables:icons-tabler-outline-android:2.2.1") {
         exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib")
