@@ -93,6 +93,16 @@ object MediaFiles {
         }
     }
 
+    fun saveStream(
+        context: Context,
+        mime: String,
+        directory: String,
+        displayName: String,
+        write: (OutputStream) -> Unit,
+    ): Uri {
+        return save(context, mime, directory, displayName, write)
+    }
+
     fun saveBytes(
         context: Context,
         bytes: ByteArray,
