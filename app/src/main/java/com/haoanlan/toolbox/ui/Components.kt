@@ -136,6 +136,15 @@ fun FeaturedToolCard(
         shadowElevation = 0.dp,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(tool.iconRes),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(accent.copy(alpha = 0.07f)),
+                modifier = Modifier
+                    .size(190.dp)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 42.dp, y = 36.dp),
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -207,6 +216,7 @@ fun MediumToolCard(
         shape = shape,
         color = background,
         border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier
@@ -261,6 +271,7 @@ fun CompactToolCard(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier
@@ -304,17 +315,3 @@ fun CompactToolCard(
     }
 }
 
-@Composable
-fun FooterNote(text: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-        )
-    }
-}

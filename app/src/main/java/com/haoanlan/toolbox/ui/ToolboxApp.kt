@@ -129,8 +129,13 @@ private fun ToolboxApp(
         selectedId = null
     }
 
-    AnimatedContent(
-        targetState = selected,
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(toolboxTopGradientBrush()),
+    ) {
+        AnimatedContent(
+            targetState = selected,
         transitionSpec = {
             if (targetState != null) {
                 (fadeIn(tween(240)) + slideInHorizontally(tween(300)) { it / 8 }) togetherWith
@@ -195,6 +200,7 @@ private fun ToolboxApp(
                 }
             }
         }
+    }
     }
 }
 

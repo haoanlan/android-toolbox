@@ -69,7 +69,6 @@ fun VideoToolsScreen(onOpen: (Tool) -> Unit) {
                 )
             }
         }
-        item { FooterNote("文件只在本机处理，不上传。") }
     }
 }
 
@@ -122,7 +121,6 @@ fun GifToolsScreen(onOpen: (Tool) -> Unit) {
                 }
             }
         }
-        item { FooterNote("文件只在本机处理，不上传。") }
     }
 }
 
@@ -184,9 +182,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.6.0")
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SettingRow(label = "处理方式", value = "仅在本机")
+                        SettingRow(label = "版本", value = "0.7.0")
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(
                             modifier = Modifier
@@ -218,13 +214,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-                Text(
-                    text = "所有文件只在本机读取和处理，不会上传。",
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
             }
         }
     }

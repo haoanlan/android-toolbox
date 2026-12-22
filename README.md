@@ -1,6 +1,6 @@
 # 工具箱
 
-本地 Android 媒体工具箱，Kotlin + Jetpack Compose，文件都在手机上处理，不上传。
+本地 Android 媒体工具箱，Kotlin + Jetpack Compose。
 
 ## 功能
 
@@ -16,16 +16,16 @@
 - GIF 压缩 / 转视频 / 分解 / 裁剪 / 旋转 / 倒放 / 播放 / 添加水印
 - 实况照片转 GIF（安卓 Motion Photo）
 
-> 当前状态：应用骨架与工具首页（v0.1），各工具功能界面待接入。
+> 当前状态：应用骨架与工具首页（v0.7），各工具功能界面待接入。
 
 ## 构建
 
-APK 由 GitHub Actions 云编译：每次 push 到 `main` 自动执行 `.github/workflows/android.yml`，构建完成后在 Actions 运行页的 Artifacts 下载 `toolbox-debug-apk`。
+APK 由 GitHub Actions 云编译：每次 push 到 `main` 自动执行 `.github/workflows/android.yml`，构建完成后在 Actions 运行页的 Artifacts 下载 `toolbox-release-apk`。
 
 本地构建需要 JDK 17 与 Android SDK：
 
 ```bash
-./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
 ```
 
 - `minSdk 26`
