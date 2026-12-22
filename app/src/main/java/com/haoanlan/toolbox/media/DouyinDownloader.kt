@@ -518,6 +518,7 @@ object DouyinDownloader {
         var videoUrl: String? = null
         var qualityLabel: String? = null
         var previewVideoUrl: String? = null
+        var videoAltUrls: List<String> = emptyList()
         if (imageUrls.isEmpty()) {
             var rawVideoUrl = firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list"))
             if (rawVideoUrl == null) {
