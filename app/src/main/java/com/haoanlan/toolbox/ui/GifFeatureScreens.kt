@@ -185,10 +185,11 @@ fun VideoToGifScreen(
             onClick = { picker.launch(arrayOf("video/*")) },
         )
 
-        if (picked != null && info != null) {
-            key(picked.uri) {
+        val pickedFile = picked
+        if (pickedFile != null && info != null) {
+            key(pickedFile.uri) {
                 VideoPlayerBox(
-                    uri = picked.uri,
+                    uri = pickedFile.uri,
                     playing = playing,
                     onVideoView = { videoView = it },
                     onDuration = { videoView?.seekTo(positionMs.toInt()) },
