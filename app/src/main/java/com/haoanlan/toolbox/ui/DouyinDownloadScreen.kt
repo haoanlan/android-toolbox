@@ -3,6 +3,7 @@ package com.haoanlan.toolbox.ui
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.VideoView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -14,8 +15,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +42,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,9 +57,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -490,6 +499,8 @@ private fun DouyinPreview(
                     var duration by remember(media.awemeId) { mutableStateOf(0L) }
                     var position by remember(media.awemeId) { mutableStateOf(0L) }
                     var scrubbing by remember(media.awemeId) { mutableStateOf<Long?>(null) }
+                    var resumeAfterScrub by remember(media.awemeId) { mutableStateOf(false) }
+                    var lastSeekAt by remember(media.awemeId) { mutableStateOf(0L) }
                     LaunchedEffect(playing, videoView) {
                         while (playing) {
                             val player = videoView
@@ -498,7 +509,7 @@ private fun DouyinPreview(
                                 if (total > 0) duration = total.toLong()
                                 position = player.currentPosition.toLong().coerceIn(0L, duration)
                             }
-                            delay(150)
+                            delay(100)
                         }
                     }
                     key(media.awemeId) {
@@ -541,26 +552,45 @@ private fun DouyinPreview(
                             )
                         }
                         Text(
-                            text = formatTime(shown),
+                            text = formatClock(shown),
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Slider(
-                            value = shown.toFloat(),
-                            onValueChange = { value ->
-                                val ms = value.toLong().coerceIn(0L, maxDuration)
+                        PreviewSeekBar(
+                            value = shown,
+                            duration = duration,
+                            onScrubStart = {
+                                if (playing) {
+                                    resumeAfterScrub = true
+                                    onTogglePlay()
+                                }
+                                lastSeekAt = 0L
+                            },
+                            onScrub = { ms ->
                                 scrubbing = ms
                                 position = ms
-                                videoView?.seekTo(ms.toInt())
+                                val now = SystemClock.uptimeMillis()
+                                if (now - lastSeekAt >= 80L) {
+                                    lastSeekAt = now
+                                    videoView?.seekTo(ms.toInt())
+                                }
                             },
-                            onValueChangeFinished = { scrubbing = null },
-                            valueRange = 0f..maxDuration.toFloat(),
+                            onScrubEnd = {
+                                val target = (scrubbing ?: position).coerceIn(0L, maxDuration)
+                                scrubbing = null
+                                position = target
+                                videoView?.seekTo(target.toInt())
+                                if (resumeAfterScrub) {
+                                    resumeAfterScrub = false
+                                    onTogglePlay()
+                                }
+                            },
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(horizontal = 4.dp),
+                                .padding(horizontal = 6.dp),
                         )
                         Text(
-                            text = formatTime(duration),
+                            text = formatClock(duration),
                             fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -569,6 +599,81 @@ private fun DouyinPreview(
             }
         }
     }
+}
+
+@Composable
+private fun PreviewSeekBar(
+    value: Long,
+    duration: Long,
+    onScrubStart: () -> Unit,
+    onScrub: (Long) -> Unit,
+    onScrubEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val innerColor = MaterialTheme.colorScheme.surface
+    val fraction = if (duration > 0L) {
+        (value.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Canvas(
+        modifier = modifier
+            .height(40.dp)
+            .pointerInput(duration) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val totalWidth = size.width.toFloat().coerceAtLeast(1f)
+                    fun msAt(x: Float): Long {
+                        val fractionAt = (x / totalWidth).coerceIn(0f, 1f)
+                        return (fractionAt * duration).toLong().coerceIn(0L, duration)
+                    }
+                    down.consume()
+                    onScrubStart()
+                    onScrub(msAt(down.position.x))
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        change.consume()
+                        if (!change.pressed) break
+                        onScrub(msAt(change.position.x))
+                    }
+                    onScrubEnd()
+                }
+            },
+    ) {
+        val cy = size.height / 2f
+        val trackHeight = 4.dp.toPx()
+        val radius = trackHeight / 2f
+        drawRoundRect(
+            color = trackColor,
+            topLeft = Offset(0f, cy - radius),
+            size = Size(size.width, trackHeight),
+            cornerRadius = CornerRadius(radius, radius),
+        )
+        val progressWidth = size.width * fraction
+        if (progressWidth > 0f) {
+            drawRoundRect(
+                color = primary,
+                topLeft = Offset(0f, cy - radius),
+                size = Size(progressWidth, trackHeight),
+                cornerRadius = CornerRadius(radius, radius),
+            )
+        }
+        val thumbRadius = 6.dp.toPx()
+        val cx = (size.width * fraction).coerceIn(
+            thumbRadius,
+            (size.width - thumbRadius).coerceAtLeast(thumbRadius),
+        )
+        drawCircle(color = primary, radius = thumbRadius, center = Offset(cx, cy))
+        drawCircle(color = innerColor, radius = thumbRadius * 0.42f, center = Offset(cx, cy))
+    }
+}
+
+private fun formatClock(ms: Long): String {
+    val totalSeconds = ms.coerceAtLeast(0L) / 1000L
+    return "%02d:%02d".format(totalSeconds / 60L, totalSeconds % 60L)
 }
 
 @Composable

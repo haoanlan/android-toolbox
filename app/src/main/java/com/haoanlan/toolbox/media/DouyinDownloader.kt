@@ -5,13 +5,19 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Environment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicLong
 
 object DouyinDownloader {
     private const val UA =
@@ -92,14 +98,37 @@ object DouyinDownloader {
             var lastError: Throwable? = null
             for (url in candidates) {
                 try {
-                    downloadToMediaStore(
-                        context = context,
-                        url = url,
-                        mime = "video/mp4",
-                        directory = Environment.DIRECTORY_MOVIES,
-                        displayName = name,
-                        onProgress = onProgress,
-                    )
+                    val info = probeFinal(url)
+                    val size = info?.second ?: 0L
+                    if (info != null && size >= 1_500_000L) {
+                        try {
+                            downloadSegmentedVideo(
+                                context = context,
+                                finalUrl = info.first,
+                                totalSize = size,
+                                displayName = name,
+                                onProgress = onProgress,
+                            )
+                        } catch (segmentedError: Throwable) {
+                            downloadToMediaStore(
+                                context = context,
+                                url = url,
+                                mime = "video/mp4",
+                                directory = Environment.DIRECTORY_MOVIES,
+                                displayName = name,
+                                onProgress = onProgress,
+                            )
+                        }
+                    } else {
+                        downloadToMediaStore(
+                            context = context,
+                            url = url,
+                            mime = "video/mp4",
+                            directory = Environment.DIRECTORY_MOVIES,
+                            displayName = name,
+                            onProgress = onProgress,
+                        )
+                    }
                     return@withContext Saved(video = true, names = listOf(name))
                 } catch (t: Throwable) {
                     lastError = t
@@ -459,6 +488,145 @@ object DouyinDownloader {
             return null
         } finally {
             runCatching { conn.inputStream.close() }
+            conn.disconnect()
+        }
+    }
+
+    private fun probeFinal(url: String): Pair<String, Long>? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 12000
+        conn.readTimeout = 12000
+        conn.setRequestProperty("User-Agent", UA)
+        conn.setRequestProperty("Referer", "https://www.douyin.com/")
+        conn.setRequestProperty("Range", "bytes=0-0")
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) return null
+            val size = conn.getHeaderField("Content-Range")
+                ?.substringAfterLast('/', "")
+                ?.toLongOrNull()
+                ?: conn.contentLengthLong.takeIf { it > 0 }
+            if (size == null || size <= 0) return null
+            val finalUrl = conn.url.toString()
+            return if (finalUrl.startsWith("http")) finalUrl to size else null
+        } catch (t: Throwable) {
+            return null
+        } finally {
+            runCatching { conn.inputStream.close() }
+            conn.disconnect()
+        }
+    }
+
+    private suspend fun downloadSegmentedVideo(
+        context: Context,
+        finalUrl: String,
+        totalSize: Long,
+        displayName: String,
+        onProgress: ((Float) -> Unit)?,
+    ) = withContext(Dispatchers.IO) {
+        val segments = 8
+        val chunk = (totalSize + segments - 1) / segments
+        val parts = arrayOfNulls<File>(segments)
+        val written = AtomicLong(0L)
+        val lastReport = AtomicLong(0L)
+        try {
+            coroutineScope {
+                (0 until segments).map { index ->
+                    async(Dispatchers.IO) {
+                        val start = index * chunk
+                        val end = minOf(totalSize - 1, start + chunk - 1)
+                        if (start > end) return@async
+                        var lastError: Throwable? = null
+                        for (attempt in 1..3) {
+                            val part = File(
+                                context.cacheDir,
+                                "dyseg_${System.nanoTime()}_${index}_$attempt.part",
+                            )
+                            try {
+                                downloadRange(finalUrl, start, end, part) { delta ->
+                                    val now = written.addAndGet(delta)
+                                    val last = lastReport.get()
+                                    if (now - last >= 256 * 1024 &&
+                                        lastReport.compareAndSet(last, now)
+                                    ) {
+                                        onProgress?.invoke(
+                                            (now.toFloat() / totalSize).coerceIn(0f, 0.99f),
+                                        )
+                                    }
+                                }
+                                parts[index] = part
+                                return@async
+                            } catch (t: Throwable) {
+                                lastError = t
+                                part.delete()
+                            }
+                        }
+                        throw IOException(
+                            "分段下载失败：${lastError?.message ?: "未知错误"}",
+                            lastError,
+                        )
+                    }
+                }.awaitAll()
+            }
+            val ordered = parts.map { it ?: throw IOException("分段文件缺失") }
+            MediaFiles.saveStream(
+                context = context,
+                mime = "video/mp4",
+                directory = Environment.DIRECTORY_MOVIES,
+                displayName = displayName,
+            ) { out ->
+                for (part in ordered) {
+                    part.inputStream().use { input ->
+                        input.copyTo(out, 256 * 1024)
+                    }
+                }
+            }
+            onProgress?.invoke(1f)
+        } finally {
+            parts.forEach { runCatching { it?.delete() } }
+        }
+    }
+
+    private fun downloadRange(
+        url: String,
+        start: Long,
+        end: Long,
+        dest: File,
+        onBytes: (Long) -> Unit,
+    ) {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        conn.setRequestProperty("User-Agent", UA)
+        conn.setRequestProperty("Referer", "https://www.douyin.com/")
+        conn.setRequestProperty("Accept", "*/*")
+        conn.setRequestProperty("Range", "bytes=$start-$end")
+        conn.setRequestProperty("Connection", "close")
+        try {
+            val code = conn.responseCode
+            if (code != HttpURLConnection.HTTP_PARTIAL) {
+                throw IOException("分段下载失败（HTTP $code）")
+            }
+            val expected = end - start + 1
+            var got = 0L
+            conn.inputStream.use { input ->
+                FileOutputStream(dest).use { out ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        out.write(buffer, 0, count)
+                        got += count
+                        onBytes(count.toLong())
+                    }
+                }
+            }
+            if (got != expected) {
+                throw IOException("分段不完整（$got/$expected）")
+            }
+        } finally {
             conn.disconnect()
         }
     }
