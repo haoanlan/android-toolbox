@@ -2,32 +2,104 @@ package com.haoanlan.toolbox.ui
 
 import android.content.Context
 import android.os.Environment
+import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.media.FFmpegRunner
 import com.haoanlan.toolbox.media.MediaFiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
+private data class GifRatio(
+    val key: String,
+    val label: String,
+    val ratio: Float?,
+)
+
+private val gifRatios = listOf(
+    GifRatio("默认", "默认", null),
+    GifRatio("1:1", "1:1", 1f),
+    GifRatio("3:2", "3:2", 1.5f),
+    GifRatio("2:3", "2:3", 2f / 3f),
+    GifRatio("4:3", "4:3", 4f / 3f),
+)
+
+private fun even(value: Int): Int = (value / 2) * 2
+
+private fun croppedDims(meta: VideoMeta, ratio: Float?): Pair<Int, Int> {
+    val sourceWidth = meta.displayWidth
+    val sourceHeight = meta.displayHeight
+    if (ratio == null) return sourceWidth to sourceHeight
+    val sourceRatio = sourceWidth.toFloat() / sourceHeight
+    return if (sourceRatio > ratio) {
+        (sourceHeight * ratio).roundToInt() to sourceHeight
+    } else {
+        sourceWidth to (sourceWidth / ratio).roundToInt()
+    }
+}
+
+private fun ensureGifName(raw: String): String {
+    val cleaned = raw.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
+    val withExt = if (cleaned.endsWith(".gif", ignoreCase = true)) cleaned else "$cleaned.gif"
+    return withExt.ifBlank { "toolbox.gif" }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoToGifScreen(
     tool: Tool,
@@ -36,17 +108,68 @@ fun VideoToGifScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
-    var startText by rememberSaveable { mutableStateOf("0") }
-    var durationText by rememberSaveable { mutableStateOf("4") }
+    var meta by remember { mutableStateOf<VideoMeta?>(null) }
+    var startMs by remember { mutableStateOf(0L) }
+    var endMs by remember { mutableStateOf(0L) }
+    var positionMs by remember { mutableStateOf(0L) }
+    var playing by remember { mutableStateOf(false) }
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    var ratioKey by rememberSaveable { mutableStateOf("默认") }
+    var filename by rememberSaveable { mutableStateOf("") }
+    var percent by rememberSaveable { mutableIntStateOf(50) }
+    var fps by rememberSaveable { mutableIntStateOf(10) }
+    var showSheet by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<UiResult?>(null) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             picked = MediaFiles.fromUri(context, uri)
+            meta = null
+            startMs = 0L
+            endMs = 0L
+            positionMs = 0L
+            playing = false
+            videoView = null
+            tabIndex = 0
+            ratioKey = "默认"
+            filename = ""
+            percent = 50
+            fps = 10
+            showSheet = false
             result = null
         }
     }
+
+    LaunchedEffect(picked?.uri) {
+        val file = picked ?: return@LaunchedEffect
+        try {
+            val info = loadVideoMeta(context, file)
+            meta = info
+            startMs = 0L
+            endMs = info.durationMs
+            positionMs = 0L
+            filename = MediaFiles.baseName(file.name)
+        } catch (t: Throwable) {
+            result = UiResult("读取视频失败：${t.describe()}", true)
+        }
+    }
+
+    LaunchedEffect(playing) {
+        while (playing) {
+            videoView?.let { view ->
+                if (view.isPlaying) {
+                    positionMs = view.currentPosition.toLong()
+                }
+            }
+            delay(50)
+        }
+    }
+
+    val info = meta
+    val ratio = gifRatios.firstOrNull { it.key == ratioKey }?.ratio
 
     FeatureColumn(modifier = modifier) {
         Text(
@@ -56,62 +179,396 @@ fun VideoToGifScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PickFileCard(
-            title = "选择视频文件",
+            title = if (picked == null) "选择视频文件" else "重新选择视频",
             subtitle = "MP4 / MOV / MKV 等",
             fileName = picked?.name,
             onClick = { picker.launch(arrayOf("video/*")) },
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            NumberField(
-                value = startText,
-                onValueChange = { startText = it },
-                label = "开始（秒）",
-                modifier = Modifier.weight(1f),
+
+        if (picked != null && info != null) {
+            key(picked.uri) {
+                VideoPlayerBox(
+                    uri = picked.uri,
+                    playing = playing,
+                    onVideoView = { videoView = it },
+                    onDuration = { videoView?.seekTo(positionMs.toInt()) },
+                    onCompleted = {
+                        playing = false
+                        positionMs = info.durationMs
+                    },
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { playing = !playing }) {
+                    Image(
+                        painter = painterResource(
+                            if (playing) {
+                                TablerOutline.drawable.tabler_ic_player_pause_outline
+                            } else {
+                                TablerOutline.drawable.tabler_ic_player_play_outline
+                            },
+                        ),
+                        contentDescription = if (playing) "暂停" else "播放",
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Text(
+                    text = formatTime(positionMs),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.weight(1f))
+                TextButton(
+                    onClick = {
+                        startMs = positionMs
+                        if (endMs <= startMs) endMs = info.durationMs
+                    },
+                ) {
+                    Text("设为开始")
+                }
+                TextButton(
+                    onClick = {
+                        endMs = positionMs
+                        if (endMs <= startMs) startMs = 0L
+                    },
+                ) {
+                    Text("设为结束")
+                }
+            }
+
+            Slider(
+                value = positionMs.toFloat().coerceIn(0f, info.durationMs.toFloat()),
+                onValueChange = { value ->
+                    playing = false
+                    val target = value.toLong().coerceIn(0L, (info.durationMs - 1).coerceAtLeast(0L))
+                    positionMs = target
+                    videoView?.seekTo(target.toInt())
+                },
+                valueRange = 0f..info.durationMs.coerceAtLeast(1L).toFloat(),
+                modifier = Modifier.fillMaxWidth(),
             )
-            NumberField(
-                value = durationText,
-                onValueChange = { durationText = it },
-                label = "时长（秒）",
-                modifier = Modifier.weight(1f),
+            Filmstrip(picked = picked)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "开始 ${formatTime(startMs)}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "时长 ${formatSeconds(endMs - startMs)} s",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "结束 ${formatTime(endMs)}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            TabRow(
+                selectedTabIndex = tabIndex,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) {
+                Tab(
+                    selected = tabIndex == 0,
+                    onClick = { tabIndex = 0 },
+                    text = { Text("时长") },
+                )
+                Tab(
+                    selected = tabIndex == 1,
+                    onClick = { tabIndex = 1 },
+                    text = { Text("画面") },
+                )
+            }
+
+            if (tabIndex == 0) {
+                Text(
+                    text = "拖动进度条定位画面，再用上面的按钮设为开始 / 结束。",
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AspectRatioRow(
+                        selectedKey = ratioKey,
+                        onSelect = { ratioKey = it },
+                    )
+                    Text(
+                        text = "按所选比例居中裁剪；默认保持原始画面。",
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (endMs > startMs) {
+                PrimaryActionButton(
+                    text = "下一步",
+                    enabled = true,
+                    busy = false,
+                    onClick = {
+                        playing = false
+                        showSheet = true
+                    },
+                )
+            } else {
+                StatusBanner("结束时间需要晚于开始时间", true)
+            }
+        } else if (picked != null) {
+            Text(
+                text = "正在读取视频信息…",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            text = "480px 宽 · 12 fps · 自动调色板",
-            fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        PrimaryActionButton(
-            text = "生成 GIF",
-            enabled = picked != null,
-            busy = busy,
-            onClick = {
-                val file = picked
-                val start = startText.toDoubleOrNull()
-                val duration = durationText.toDoubleOrNull()
-                if (file != null && start != null && duration != null && !busy) {
-                    when {
-                        start < 0 || duration <= 0 -> result = UiResult("请填写正确的开始时间和时长", true)
-                        duration > 30 -> result = UiResult("单次最长支持 30 秒", true)
-                        else -> scope.launch {
-                            busy = true
-                            result = null
-                            try {
-                                val name = videoToGif(context, file, start, duration)
-                                result = UiResult("已保存到 相册/工具箱：$name", false)
-                            } catch (t: Throwable) {
-                                result = UiResult("生成失败：${t.describe()}", true)
-                            } finally {
-                                busy = false
-                            }
+        result?.let { StatusBanner(text = it.text, error = it.error) }
+    }
+
+    if (showSheet && picked != null && info != null) {
+        val (cropW, cropH) = croppedDims(info, ratio)
+        val outW = even((cropW * percent / 100f).roundToInt().coerceAtLeast(2)).coerceAtLeast(2)
+        val outH = even((cropH * percent / 100f).roundToInt().coerceAtLeast(2)).coerceAtLeast(2)
+        val durationSec = (endMs - startMs) / 1000.0
+        val estimatedFrames = ceil(durationSec * fps).toInt().coerceAtLeast(1)
+
+        ModalBottomSheet(
+            onDismissRequest = { if (!busy) showSheet = false },
+            sheetState = sheetState,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = filename,
+                    onValueChange = { value ->
+                        filename = value.replace(Regex("[\\\\/:*?\"<>|]"), "")
+                    },
+                    label = { Text("文件名") },
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "分辨率",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "$outW × $outH ($percent%)",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = percent.toFloat(),
+                        onValueChange = { percent = it.roundToInt() },
+                        valueRange = 20f..100f,
+                        steps = 15,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "抽帧",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "$fps 帧/秒",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = fps.toFloat(),
+                        onValueChange = { fps = it.roundToInt() },
+                        valueRange = 4f..20f,
+                        steps = 15,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                Text(
+                    text = "视频时长：${formatSeconds(endMs - startMs)} 秒，约 $estimatedFrames 帧",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                if (estimatedFrames > 300) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                painter = painterResource(TablerOutline.drawable.tabler_ic_info_circle_outline),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onErrorContainer),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "此 GIF 可能较大。建议降低分辨率、时长或帧数。",
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
                         }
                     }
                 }
-            },
-        )
-        result?.let { StatusBanner(text = it.text, error = it.error) }
+
+                PrimaryActionButton(
+                    text = "生成 GIF",
+                    enabled = filename.isNotBlank() && endMs > startMs,
+                    busy = busy,
+                    onClick = {
+                        if (!busy) {
+                            val file = picked
+                            if (file != null) {
+                                scope.launch {
+                                    busy = true
+                                    result = null
+                                    try {
+                                        val name = videoToGif(
+                                            context = context,
+                                            picked = file,
+                                            startSec = startMs / 1000.0,
+                                            durationSec = durationSec,
+                                            cropW = if (ratio == null) null else even(cropW),
+                                            cropH = if (ratio == null) null else even(cropH),
+                                            outW = outW,
+                                            outH = outH,
+                                            fps = fps,
+                                            displayName = ensureGifName(filename),
+                                        )
+                                        result = UiResult("已保存到 相册/工具箱：$name", false)
+                                    } catch (t: Throwable) {
+                                        result = UiResult("生成失败：${t.describe()}", true)
+                                    } finally {
+                                        busy = false
+                                    }
+                                }
+                            }
+                        }
+                    },
+                )
+                result?.let { StatusBanner(text = it.text, error = it.error) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AspectRatioRow(
+    selectedKey: String,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        gifRatios.forEach { option ->
+            val selected = option.key == selectedKey
+            Surface(
+                onClick = { onSelect(option.key) },
+                shape = RoundedCornerShape(16.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(62.dp)
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier.size(28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val r = option.ratio
+                        val iconWidth = when {
+                            r == null -> 22f
+                            r >= 1f -> 26f
+                            else -> 26f * r
+                        }
+                        val iconHeight = when {
+                            r == null -> 22f
+                            r >= 1f -> 26f / r
+                            else -> 26f
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(iconWidth.dp, iconHeight.dp)
+                                .border(
+                                    width = 1.5.dp,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    shape = RoundedCornerShape(3.dp),
+                                ),
+                        )
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = option.label,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -120,27 +577,38 @@ private suspend fun videoToGif(
     picked: MediaFiles.PickedFile,
     startSec: Double,
     durationSec: Double,
+    cropW: Int?,
+    cropH: Int?,
+    outW: Int,
+    outH: Int,
+    fps: Int,
+    displayName: String,
 ): String = withContext(Dispatchers.IO) {
     val work = MediaFiles.newWorkDir(context)
     try {
         val input = File(work, "input${MediaFiles.extensionFor(context, picked)}")
         MediaFiles.copyUriToFile(context, picked.uri, input)
         val output = File(work, "out.gif")
-        val filter = "fps=12,scale=480:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
+        val filters = buildList {
+            if (cropW != null && cropH != null) add("crop=$cropW:$cropH")
+            add("fps=$fps")
+            add("scale=$outW:$outH:flags=lanczos")
+        }
+        val filter = filters.joinToString(",") +
+            ",split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
         val command = "-y -ss $startSec -i ${input.absolutePath} -t $durationSec -vf $filter -loop 0 ${output.absolutePath}"
         FFmpegRunner.run(command).getOrThrow()
         if (!output.exists() || output.length() == 0L) {
             error("没有生成 GIF")
         }
-        val name = "${MediaFiles.baseName(picked.name)}.gif"
         MediaFiles.saveFile(
             context = context,
             source = output,
             mime = "image/gif",
             directory = Environment.DIRECTORY_PICTURES,
-            displayName = name,
+            displayName = displayName,
         )
-        name
+        displayName
     } finally {
         work.deleteRecursively()
     }

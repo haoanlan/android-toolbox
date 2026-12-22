@@ -2,34 +2,50 @@ package com.haoanlan.toolbox.ui
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.media.FFmpegRunner
 import com.haoanlan.toolbox.media.MediaFiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -135,17 +151,43 @@ fun ExportFramesScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
-    var intervalMs by rememberSaveable { mutableIntStateOf(1000) }
+    var meta by remember { mutableStateOf<VideoMeta?>(null) }
+    var positionMs by remember { mutableStateOf(0L) }
+    var preview by remember { mutableStateOf<ImageBitmap?>(null) }
+    var previewLoading by remember { mutableStateOf(false) }
+    var png by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<UiResult?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             picked = MediaFiles.fromUri(context, uri)
+            meta = null
+            positionMs = 0L
+            preview = null
             result = null
         }
     }
-    val intervals = listOf(500 to "0.5 秒", 1000 to "1 秒", 2000 to "2 秒")
+
+    LaunchedEffect(picked?.uri) {
+        val file = picked ?: return@LaunchedEffect
+        try {
+            meta = loadVideoMeta(context, file)
+        } catch (t: Throwable) {
+            result = UiResult("读取视频失败：${t.describe()}", true)
+        }
+    }
+
+    LaunchedEffect(picked?.uri, meta, positionMs) {
+        val file = picked ?: return@LaunchedEffect
+        val videoMeta = meta ?: return@LaunchedEffect
+        previewLoading = true
+        delay(90)
+        val safeTime = positionMs.coerceIn(0L, (videoMeta.durationMs - 1).coerceAtLeast(0L))
+        val bitmap = runCatching { loadFrameBitmap(context, file.uri, safeTime) }.getOrNull()
+        preview = bitmap?.asImageBitmap()
+        previewLoading = false
+    }
 
     FeatureColumn(modifier = modifier) {
         Text(
@@ -155,23 +197,77 @@ fun ExportFramesScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         PickFileCard(
-            title = "选择视频文件",
+            title = if (picked == null) "选择视频文件" else "重新选择视频",
             subtitle = "MP4 / MOV / MKV 等",
             fileName = picked?.name,
             onClick = { picker.launch(arrayOf("video/*")) },
         )
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+        val videoMeta = meta
+        if (picked != null && videoMeta != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                val frame = preview
+                if (frame != null) {
+                    Image(
+                        bitmap = frame,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                if (previewLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatTime(positionMs),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "共 ${formatTime(videoMeta.durationMs)}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Slider(
+                value = positionMs.toFloat(),
+                onValueChange = { value ->
+                    positionMs = value.toLong().coerceIn(
+                        0L,
+                        (videoMeta.durationMs - 1).coerceAtLeast(0L),
+                    )
+                },
+                valueRange = 0f..videoMeta.durationMs.coerceAtLeast(1L).toFloat(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Filmstrip(picked = picked)
             Text(
-                text = "导出间隔",
+                text = "导出格式",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            val formats = listOf(true to "PNG", false to "JPG")
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                intervals.forEachIndexed { index, (ms, label) ->
+                formats.forEachIndexed { index, (isPng, label) ->
                     SegmentedButton(
-                        selected = intervalMs == ms,
-                        onClick = { intervalMs = ms },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = intervals.size),
+                        selected = png == isPng,
+                        onClick = { png = isPng },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = formats.size),
                         modifier = Modifier.weight(1f),
                         icon = {},
                     ) {
@@ -179,88 +275,60 @@ fun ExportFramesScreen(
                     }
                 }
             }
-        }
-        PrimaryActionButton(
-            text = "导出帧",
-            enabled = picked != null,
-            busy = busy,
-            onClick = {
-                val file = picked
-                if (file != null && !busy) {
-                    scope.launch {
-                        busy = true
-                        result = null
-                        try {
-                            val count = exportFrames(context, file, intervalMs.toLong())
-                            result = UiResult("已导出 $count 张到 相册/工具箱", false)
-                        } catch (t: Throwable) {
-                            result = UiResult("导出失败：${t.describe()}", true)
-                        } finally {
-                            busy = false
+            PrimaryActionButton(
+                text = "导出当前帧",
+                enabled = !busy,
+                busy = busy,
+                onClick = {
+                    val file = picked
+                    if (file != null && !busy) {
+                        val current = positionMs
+                        scope.launch {
+                            busy = true
+                            result = null
+                            try {
+                                val name = exportSingleFrame(context, file, current, png)
+                                result = UiResult("已保存到 相册/工具箱：$name", false)
+                            } catch (t: Throwable) {
+                                result = UiResult("导出失败：${t.describe()}", true)
+                            } finally {
+                                busy = false
+                            }
                         }
                     }
-                }
-            },
-        )
-        if (busy) {
-            Text(
-                text = "正在解码画面并保存…",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                },
             )
         }
         result?.let { StatusBanner(text = it.text, error = it.error) }
     }
 }
 
-private suspend fun exportFrames(
+private suspend fun exportSingleFrame(
     context: Context,
     picked: MediaFiles.PickedFile,
-    intervalMs: Long,
-): Int = withContext(Dispatchers.IO) {
-    val retriever = MediaMetadataRetriever()
+    timeMs: Long,
+    png: Boolean,
+): String = withContext(Dispatchers.IO) {
+    val bitmap = loadFrameBitmap(context, picked.uri, timeMs)
+        ?: error("无法读取该位置的画面")
     try {
-        retriever.setDataSource(context, picked.uri)
-        val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-            ?.toLongOrNull()
-            ?: error("无法读取视频时长")
-        if (durationMs <= 0L) error("视频时长为 0")
-        val total = ((durationMs + intervalMs - 1) / intervalMs).toInt()
-        if (total > 120) {
-            error("间隔太小，会导出 $total 张，超过 120 张上限")
-        }
-        val base = MediaFiles.baseName(picked.name)
-        var saved = 0
-        var time = 0L
-        while (time < durationMs) {
-            val bitmap = retriever.getFrameAtTime(
-                time * 1000,
-                MediaMetadataRetriever.OPTION_CLOSEST,
-            ) ?: retriever.getFrameAtTime(
-                time * 1000,
-                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-            )
-            if (bitmap != null) {
-                try {
-                    val stream = ByteArrayOutputStream()
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream)
-                    MediaFiles.saveBytes(
-                        context = context,
-                        bytes = stream.toByteArray(),
-                        mime = "image/jpeg",
-                        directory = Environment.DIRECTORY_PICTURES,
-                        displayName = "${base}_${String.format("%03d", saved + 1)}.jpg",
-                    )
-                    saved++
-                } finally {
-                    bitmap.recycle()
-                }
-            }
-            time += intervalMs
-        }
-        if (saved == 0) error("没有导出到画面")
-        saved
+        val stream = ByteArrayOutputStream()
+        val format = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+        val quality = if (png) 100 else 95
+        bitmap.compress(format, quality, stream)
+        val ext = if (png) "png" else "jpg"
+        val mime = if (png) "image/png" else "image/jpeg"
+        val stamp = formatTime(timeMs).replace(":", "-").replace(".", "_")
+        val name = "${MediaFiles.baseName(picked.name)}_frame_$stamp.$ext"
+        MediaFiles.saveBytes(
+            context = context,
+            bytes = stream.toByteArray(),
+            mime = mime,
+            directory = Environment.DIRECTORY_PICTURES,
+            displayName = name,
+        )
+        name
     } finally {
-        retriever.release()
+        bitmap.recycle()
     }
 }
