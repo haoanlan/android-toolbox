@@ -45,6 +45,12 @@ jobs:
           TOOLBOX_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           TOOLBOX_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      - name: Inspect baseline profile inputs
+        run: |
+          find app/build -iname '*baseline*' -o -iname '*artprofile*' | sort | head -60
+          echo '--- files containing app package ---'
+          grep -rl 'haoanlan/toolbox' app/build/intermediates 2>/dev/null | head -20 || true
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
