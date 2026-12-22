@@ -184,7 +184,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.4.0")
+                        SettingRow(label = "版本", value = "0.5.0")
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         SettingRow(label = "处理方式", value = "仅在本机")
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

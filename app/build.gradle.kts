@@ -12,17 +12,30 @@ android {
         applicationId = "com.haoanlan.toolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = System.getenv("TOOLBOX_KEYSTORE_PATH")?.let { file(it) }
+            storePassword = System.getenv("TOOLBOX_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("TOOLBOX_KEY_ALIAS")
+            keyPassword = System.getenv("TOOLBOX_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (!System.getenv("TOOLBOX_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
