@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +69,7 @@ fun DouyinDownloadScreen(
     var media by remember { mutableStateOf<DouyinDownloader.Media?>(null) }
     var playing by remember { mutableStateOf(false) }
     var selectedImage by remember { mutableStateOf(0) }
+    var showInput by rememberSaveable { mutableStateOf(true) }
     val busy = parsing || downloading
 
     fun startDownload(statusText: String, block: suspend () -> DouyinDownloader.Saved) {
@@ -96,55 +98,98 @@ fun DouyinDownloadScreen(
     }
 
     FeatureColumn(modifier = modifier) {
-        Text(
-            text = "先解析，确认预览后再下载。支持无水印视频和图集，图集可下载当前一张或全部。",
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(
-            value = link,
-            onValueChange = { value ->
-                link = value
-                media = null
-                playing = false
-                selectedImage = 0
-                if (result != null) result = null
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("抖音分享链接") },
-            placeholder = { Text("粘贴复制好的分享链接") },
-            minLines = 2,
-            maxLines = 4,
-            enabled = !busy,
-            shape = RoundedCornerShape(20.dp),
-        )
-        PrimaryActionButton(
-            text = "解析",
-            enabled = link.isNotBlank() && !busy,
-            busy = parsing,
-            onClick = {
-                if (!busy) {
-                    val input = link
-                    scope.launch {
-                        parsing = true
-                        result = null
-                        media = null
-                        playing = false
-                        selectedImage = 0
-                        status = "正在解析分享链接…"
-                        try {
-                            media = DouyinDownloader.parse(input)
-                        } catch (t: Throwable) {
-                            result = UiResult("解析失败：${t.describe()}", true)
-                        } finally {
-                            parsing = false
-                            status = null
+        if (showInput) {
+            Text(
+                text = "先解析，确认预览后再下载。支持无水印视频和图集，图集可下载当前一张或全部。",
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(
+                value = link,
+                onValueChange = { value ->
+                    link = value
+                    media = null
+                    playing = false
+                    selectedImage = 0
+                    if (result != null) result = null
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("抖音分享链接") },
+                placeholder = { Text("粘贴复制好的分享链接") },
+                minLines = 2,
+                maxLines = 4,
+                enabled = !busy,
+                shape = RoundedCornerShape(20.dp),
+            )
+            PrimaryActionButton(
+                text = "解析",
+                enabled = link.isNotBlank() && !busy,
+                busy = parsing,
+                onClick = {
+                    if (!busy) {
+                        val input = link
+                        scope.launch {
+                            parsing = true
+                            result = null
+                            media = null
+                            playing = false
+                            selectedImage = 0
+                            status = "正在解析分享链接…"
+                            try {
+                                media = DouyinDownloader.parse(input)
+                                showInput = false
+                            } catch (t: Throwable) {
+                                result = UiResult("解析失败：${t.describe()}", true)
+                            } finally {
+                                parsing = false
+                                status = null
+                            }
                         }
                     }
+                },
+            )
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Image(
+                        painter = painterResource(TablerOutline.drawable.tabler_ic_check_outline),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "已解析",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            showInput = true
+                            media = null
+                            playing = false
+                            selectedImage = 0
+                            result = null
+                        },
+                    ) {
+                        Text("重新解析", fontSize = 12.sp)
+                    }
                 }
-            },
-        )
+            }
+        }
         status?.let { message ->
             Text(
                 text = message,
@@ -292,7 +337,7 @@ private fun DouyinPreview(
                         maxSide = 1200,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(240.dp)
+                            .height(200.dp)
                             .clip(RoundedCornerShape(18.dp)),
                         contentScale = ContentScale.Fit,
                         showLoading = true,
@@ -319,8 +364,8 @@ private fun DouyinPreview(
                                     url = url,
                                     maxSide = 180,
                                     modifier = Modifier
-                                        .width(58.dp)
-                                        .height(78.dp)
+                                        .width(52.dp)
+                                        .height(70.dp)
                                         .clip(RoundedCornerShape(11.dp)),
                                     contentScale = ContentScale.Crop,
                                     showLoading = false,

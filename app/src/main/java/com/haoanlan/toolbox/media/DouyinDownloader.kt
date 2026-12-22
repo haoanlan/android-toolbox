@@ -475,8 +475,8 @@ object DouyinDownloader {
         val urls = mutableListOf<String>()
         for (index in 0 until images.length()) {
             val image = images.optJSONObject(index) ?: continue
-            val url = pickImageUrl(image.optJSONArray("download_url_list"))
-                ?: pickImageUrl(image.optJSONArray("url_list"))
+            val url = pickImageUrl(image.optJSONArray("url_list"))
+                ?: pickImageUrl(image.optJSONArray("download_url_list"))
             if (!url.isNullOrBlank()) urls += url
         }
         return urls
