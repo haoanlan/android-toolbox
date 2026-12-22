@@ -182,7 +182,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.12.1")
+                        SettingRow(label = "版本", value = "0.12.2")
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(
                             modifier = Modifier

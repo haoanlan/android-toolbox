@@ -1,6 +1,20 @@
 package com.haoanlan.toolbox.ui
 
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.using
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +68,7 @@ import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.media.DouyinDownloader
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun DouyinDownloadScreen(
@@ -61,10 +77,12 @@ fun DouyinDownloadScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var link by rememberSaveable { mutableStateOf("") }
     var parsing by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
+    var progress by remember { mutableStateOf<Float?>(null) }
     var result by remember { mutableStateOf<UiResult?>(null) }
     var media by remember { mutableStateOf<DouyinDownloader.Media?>(null) }
     var playing by remember { mutableStateOf(false) }
@@ -72,14 +90,20 @@ fun DouyinDownloadScreen(
     var showInput by rememberSaveable { mutableStateOf(true) }
     val busy = parsing || downloading
 
-    fun startDownload(statusText: String, block: suspend () -> DouyinDownloader.Saved) {
+    fun startDownload(
+        statusText: String,
+        block: suspend (onProgress: (Float) -> Unit) -> DouyinDownloader.Saved,
+    ) {
         if (busy) return
         downloading = true
         result = null
         status = statusText
+        progress = 0f
         scope.launch {
             try {
-                val saved = block()
+                val saved = block { value ->
+                    mainHandler.post { progress = value.coerceIn(0f, 1f) }
+                }
                 result = when {
                     saved.video -> UiResult("已保存到 视频/工具箱：${saved.names.first()}", false)
                     saved.names.size > 1 -> UiResult(
@@ -93,180 +117,258 @@ fun DouyinDownloadScreen(
             } finally {
                 downloading = false
                 status = null
+                progress = null
             }
         }
     }
 
-    FeatureColumn(modifier = modifier) {
-        if (showInput) {
-            Text(
-                text = "先解析，确认预览后再下载。支持无水印视频和图集，图集可下载当前一张或全部。",
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
-                value = link,
-                onValueChange = { value ->
-                    link = value
-                    media = null
-                    playing = false
-                    selectedImage = 0
-                    if (result != null) result = null
+    Box(modifier = modifier.fillMaxSize()) {
+        FeatureColumn(modifier = Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = showInput,
+                transitionSpec = {
+                    (fadeIn(tween(240)) + expandVertically(tween(300), expandFrom = Alignment.Top)) togetherWith
+                        (fadeOut(tween(160)) + shrinkVertically(tween(260), shrinkTowards = Alignment.Top)) using
+                        SizeTransform(clip = false)
                 },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("抖音分享链接") },
-                placeholder = { Text("粘贴复制好的分享链接") },
-                minLines = 2,
-                maxLines = 4,
-                enabled = !busy,
-                shape = RoundedCornerShape(20.dp),
-            )
-            PrimaryActionButton(
-                text = "解析",
-                enabled = link.isNotBlank() && !busy,
-                busy = parsing,
-                onClick = {
-                    if (!busy) {
-                        val input = link
-                        scope.launch {
-                            parsing = true
-                            result = null
-                            media = null
-                            playing = false
-                            selectedImage = 0
-                            status = "正在解析分享链接…"
-                            try {
-                                media = DouyinDownloader.parse(input)
-                                showInput = false
-                            } catch (t: Throwable) {
-                                result = UiResult("解析失败：${t.describe()}", true)
-                            } finally {
-                                parsing = false
-                                status = null
+                label = "douyinInputArea",
+            ) { inputVisible ->
+                if (inputVisible) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "先解析，确认预览后再下载。支持无水印视频和图集，图集可下载当前一张或全部。",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = link,
+                            onValueChange = { value ->
+                                link = value
+                                media = null
+                                playing = false
+                                selectedImage = 0
+                                if (result != null) result = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("抖音分享链接") },
+                            placeholder = { Text("粘贴复制好的分享链接") },
+                            minLines = 2,
+                            maxLines = 4,
+                            enabled = !busy,
+                            shape = RoundedCornerShape(20.dp),
+                        )
+                        PrimaryActionButton(
+                            text = "解析",
+                            enabled = link.isNotBlank() && !busy,
+                            busy = parsing,
+                            onClick = {
+                                if (!busy) {
+                                    val input = link
+                                    scope.launch {
+                                        parsing = true
+                                        result = null
+                                        media = null
+                                        playing = false
+                                        selectedImage = 0
+                                        status = "正在解析分享链接…"
+                                        progress = null
+                                        try {
+                                            media = DouyinDownloader.parse(input)
+                                            showInput = false
+                                        } catch (t: Throwable) {
+                                            result = UiResult("解析失败：${t.describe()}", true)
+                                        } finally {
+                                            parsing = false
+                                            status = null
+                                            progress = null
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Image(
+                                painter = painterResource(TablerOutline.drawable.tabler_ic_check_outline),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "已解析",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    showInput = true
+                                    media = null
+                                    playing = false
+                                    selectedImage = 0
+                                    result = null
+                                },
+                            ) {
+                                Text("重新解析", fontSize = 12.sp)
                             }
                         }
-                    }
-                },
-            )
-        } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(
-                        painter = painterResource(TablerOutline.drawable.tabler_ic_check_outline),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "已解析",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            showInput = true
-                            media = null
-                            playing = false
-                            selectedImage = 0
-                            result = null
-                        },
-                    ) {
-                        Text("重新解析", fontSize = 12.sp)
                     }
                 }
             }
-        }
-        status?.let { message ->
-            Text(
-                text = message,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
 
-        val current = media
-        if (current != null) {
-            DouyinPreview(
-                media = current,
-                selectedImage = selectedImage,
-                onSelectImage = { selectedImage = it },
-                playing = playing,
-                onTogglePlay = { playing = !playing },
-                onPlaybackEnded = { playing = false },
-            )
-            if (current.imageUrls.isNotEmpty()) {
-                if (current.imageUrls.size > 1) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        OutlinedButton(
+            val current = media
+            if (current != null) {
+                DouyinPreview(
+                    media = current,
+                    selectedImage = selectedImage,
+                    onSelectImage = { selectedImage = it },
+                    playing = playing,
+                    onTogglePlay = { playing = !playing },
+                    onPlaybackEnded = { playing = false },
+                )
+                if (current.imageUrls.isNotEmpty()) {
+                    if (current.imageUrls.size > 1) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    startDownload("正在下载当前图片…") { report ->
+                                        DouyinDownloader.downloadImageAt(
+                                            context,
+                                            current,
+                                            selectedImage,
+                                            report,
+                                        )
+                                    }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Text("下载当前", fontSize = 13.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    startDownload("正在下载 ${current.imageUrls.size} 张图片…") { report ->
+                                        DouyinDownloader.download(context, current, report)
+                                    }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(16.dp),
+                            ) {
+                                Text("下载全部 (${current.imageUrls.size})", fontSize = 13.sp)
+                            }
+                        }
+                    } else {
+                        PrimaryActionButton(
+                            text = "下载图片",
+                            enabled = !busy,
+                            busy = downloading,
                             onClick = {
-                                startDownload("正在下载当前图片…") {
-                                    DouyinDownloader.downloadImageAt(context, current, selectedImage)
+                                startDownload("正在下载图片…") { report ->
+                                    DouyinDownloader.downloadImageAt(context, current, 0, report)
                                 }
                             },
-                            enabled = !busy,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
-                            Text("下载当前", fontSize = 13.sp)
-                        }
-                        Button(
-                            onClick = {
-                                startDownload("正在下载 ${current.imageUrls.size} 张图片…") {
-                                    DouyinDownloader.download(context, current)
-                                }
-                            },
-                            enabled = !busy,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp),
-                            shape = RoundedCornerShape(16.dp),
-                        ) {
-                            Text("下载全部 (${current.imageUrls.size})", fontSize = 13.sp)
-                        }
+                        )
                     }
                 } else {
                     PrimaryActionButton(
-                        text = "下载图片",
+                        text = "下载视频",
                         enabled = !busy,
                         busy = downloading,
                         onClick = {
-                            startDownload("正在下载图片…") {
-                                DouyinDownloader.downloadImageAt(context, current, 0)
+                            startDownload("正在下载视频…") { report ->
+                                DouyinDownloader.download(context, current, report)
                             }
                         },
                     )
                 }
-            } else {
-                PrimaryActionButton(
-                    text = "下载视频",
-                    enabled = !busy,
-                    busy = downloading,
-                    onClick = {
-                        startDownload("正在下载视频…") {
-                            DouyinDownloader.download(context, current)
+            }
+        }
+
+        AnimatedVisibility(
+            visible = status != null,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+            enter = slideInVertically(tween(220)) { it / 2 } + fadeIn(tween(180)),
+            exit = slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(140)),
+        ) {
+            val value = progress
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 4.dp,
+                shadowElevation = 18.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 12.dp, bottom = 14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = status ?: "处理中",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (value != null) {
+                            Text(
+                                text = "${(value * 100).roundToInt().coerceIn(0, 100)}%",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
-                    },
-                )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    if (value != null) {
+                        LinearProgressIndicator(
+                            progress = { value.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(5.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }
@@ -380,11 +482,11 @@ private fun DouyinPreview(
                     )
                 }
             } else {
-                val videoUrl = media.videoUrl
-                if (videoUrl != null) {
+                val previewUrl = media.previewVideoUrl ?: media.videoUrl
+                if (previewUrl != null) {
                     key(media.awemeId) {
                         VideoPlayerBox(
-                            uri = Uri.parse(videoUrl),
+                            uri = Uri.parse(previewUrl),
                             playing = playing,
                             onVideoView = {},
                             onDuration = {},

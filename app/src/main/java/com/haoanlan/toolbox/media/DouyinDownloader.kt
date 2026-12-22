@@ -31,6 +31,7 @@ object DouyinDownloader {
         val videoUrl: String?,
         val imageUrls: List<String>,
         val qualityLabel: String? = null,
+        val previewVideoUrl: String? = null,
     )
 
     data class Saved(
@@ -57,10 +58,15 @@ object DouyinDownloader {
         toMedia(awemeId, item)
     }
 
-    suspend fun download(context: Context, media: Media): Saved = withContext(Dispatchers.IO) {
+    suspend fun download(
+        context: Context,
+        media: Media,
+        onProgress: ((Float) -> Unit)? = null,
+    ): Saved = withContext(Dispatchers.IO) {
         val base = baseNameFor(media)
         if (media.imageUrls.isNotEmpty()) {
             val names = mutableListOf<String>()
+            val count = media.imageUrls.size.toFloat()
             media.imageUrls.forEachIndexed { index, url ->
                 val name = "${base}_${(index + 1).toString().padStart(2, '0')}.jpg"
                 downloadToMediaStore(
@@ -69,6 +75,9 @@ object DouyinDownloader {
                     mime = "image/jpeg",
                     directory = Environment.DIRECTORY_PICTURES,
                     displayName = name,
+                    onProgress = onProgress?.let { callback ->
+                        { p -> callback((index + p.coerceIn(0f, 1f)) / count) }
+                    },
                 )
                 names += name
             }
@@ -82,12 +91,18 @@ object DouyinDownloader {
                 mime = "video/mp4",
                 directory = Environment.DIRECTORY_MOVIES,
                 displayName = name,
+                onProgress = onProgress,
             )
             Saved(video = true, names = listOf(name))
         }
     }
 
-    suspend fun downloadImageAt(context: Context, media: Media, index: Int): Saved =
+    suspend fun downloadImageAt(
+        context: Context,
+        media: Media,
+        index: Int,
+        onProgress: ((Float) -> Unit)? = null,
+    ): Saved =
         withContext(Dispatchers.IO) {
             val url = media.imageUrls.getOrNull(index) ?: throw IOException("这张图片不存在")
             val base = baseNameFor(media)
@@ -98,6 +113,7 @@ object DouyinDownloader {
                 mime = "image/jpeg",
                 directory = Environment.DIRECTORY_PICTURES,
                 displayName = name,
+                onProgress = onProgress,
             )
             Saved(video = false, names = listOf(name))
         }
@@ -305,16 +321,23 @@ object DouyinDownloader {
         val video = detail.optJSONObject("video")
         var videoUrl: String? = null
         var qualityLabel: String? = null
+        var previewVideoUrl: String? = null
 
         if (imageUrls.isEmpty()) {
             val best = extractBestQuality(video)
-            if (best != null) {
+            previewVideoUrl = best?.url ?: normalizePlayUrl(
+                firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list")),
+            )
+            val originalUrl = originalPlayUrl(video)
+            val originalSize = originalUrl?.let { probeSize(it) }
+            if (originalUrl != null && originalSize != null && originalSize > 0) {
+                videoUrl = originalUrl
+                qualityLabel = "原画"
+            } else if (best != null) {
                 videoUrl = best.url
                 qualityLabel = best.label
             } else {
-                videoUrl = normalizePlayUrl(
-                    firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list")),
-                )
+                videoUrl = previewVideoUrl
                 qualityLabel = "默认"
             }
         }
@@ -328,6 +351,7 @@ object DouyinDownloader {
             videoUrl = videoUrl,
             imageUrls = imageUrls,
             qualityLabel = qualityLabel,
+            previewVideoUrl = previewVideoUrl,
         )
     }
 
@@ -378,6 +402,37 @@ object DouyinDownloader {
             .replace("playwm", "play")
             .replace("ratio=540p", "ratio=1080p")
             .replace("ratio=720p", "ratio=1080p")
+    }
+
+    private fun originalPlayUrl(video: JSONObject?): String? {
+        val uri = video?.optJSONObject("play_addr")?.optString("uri")?.trim().orEmpty()
+        if (uri.isBlank()) return null
+        return "https://aweme.snssdk.com/aweme/v1/play/?video_id=" +
+            URLEncoder.encode(uri, "UTF-8") + "&ratio=default&line=0"
+    }
+
+    private fun probeSize(url: String): Long? {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.connectTimeout = 12000
+        conn.readTimeout = 12000
+        conn.setRequestProperty("User-Agent", UA)
+        conn.setRequestProperty("Referer", "https://www.douyin.com/")
+        conn.setRequestProperty("Range", "bytes=0-0")
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) return null
+            val range = conn.getHeaderField("Content-Range")
+            val size = range?.substringAfterLast('/', "")?.toLongOrNull()
+            if (size != null && size > 0) return size
+            val length = conn.contentLengthLong
+            return if (length > 0) length else null
+        } catch (t: Throwable) {
+            return null
+        } finally {
+            runCatching { conn.inputStream.close() }
+            conn.disconnect()
+        }
     }
 
     // ---------- Fallback channel: share page _ROUTER_DATA ----------
@@ -434,6 +489,7 @@ object DouyinDownloader {
         val imageUrls = parseImages(item)
         var videoUrl: String? = null
         var qualityLabel: String? = null
+        var previewVideoUrl: String? = null
         if (imageUrls.isEmpty()) {
             var rawVideoUrl = firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list"))
             if (rawVideoUrl == null) {
@@ -449,12 +505,20 @@ object DouyinDownloader {
                     }
                 }
             }
-            videoUrl = normalizePlayUrl(rawVideoUrl)
-            qualityLabel = when {
-                videoUrl == null -> null
-                videoUrl.contains("1080p", ignoreCase = true) -> "1080P"
-                videoUrl.contains("720p", ignoreCase = true) -> "720P"
-                else -> "默认"
+            previewVideoUrl = normalizePlayUrl(rawVideoUrl)
+            val originalUrl = originalPlayUrl(video)
+            val originalSize = originalUrl?.let { probeSize(it) }
+            if (originalUrl != null && originalSize != null && originalSize > 0) {
+                videoUrl = originalUrl
+                qualityLabel = "原画"
+            } else {
+                videoUrl = previewVideoUrl
+                qualityLabel = when {
+                    videoUrl == null -> null
+                    videoUrl.contains("1080p", ignoreCase = true) -> "1080P"
+                    videoUrl.contains("720p", ignoreCase = true) -> "720P"
+                    else -> "默认"
+                }
             }
         }
         if (videoUrl.isNullOrBlank() && imageUrls.isEmpty()) {
@@ -467,6 +531,7 @@ object DouyinDownloader {
             videoUrl = videoUrl,
             imageUrls = imageUrls,
             qualityLabel = qualityLabel,
+            previewVideoUrl = previewVideoUrl,
         )
     }
 
@@ -514,6 +579,7 @@ object DouyinDownloader {
         mime: String,
         directory: String,
         displayName: String,
+        onProgress: ((Float) -> Unit)? = null,
     ) {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = true
@@ -525,6 +591,9 @@ object DouyinDownloader {
         try {
             val code = conn.responseCode
             if (code !in 200..299) throw IOException("下载失败（HTTP $code）")
+            val total = conn.contentLengthLong
+            var written = 0L
+            var lastReported = 0L
             conn.inputStream.use { source ->
                 MediaFiles.saveStream(
                     context = context,
@@ -537,9 +606,15 @@ object DouyinDownloader {
                         val count = source.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
+                        written += count
+                        if (onProgress != null && total > 0 && written - lastReported >= 256 * 1024) {
+                            lastReported = written
+                            onProgress((written.toFloat() / total).coerceIn(0f, 1f))
+                        }
                     }
                 }
             }
+            if (onProgress != null && total > 0) onProgress(1f)
         } finally {
             conn.disconnect()
         }
