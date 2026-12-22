@@ -221,7 +221,10 @@ private suspend fun generateFilmstrip(
                 timeMs * 1000,
                 MediaMetadataRetriever.OPTION_CLOSEST,
             ) ?: continue
-            val scaled = Bitmap.createScaledBitmap(bitmap, 160, 90, true)
+            val targetHeight = 180
+            val targetWidth = (bitmap.width * targetHeight / bitmap.height.coerceAtLeast(1))
+                .coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
             if (scaled !== bitmap) bitmap.recycle()
             frames += scaled.asImageBitmap()
         }

@@ -18,12 +18,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,6 +128,58 @@ fun PickFileCard(
             )
         }
     }
+}
+
+@Composable
+fun ResultDialog(
+    result: UiResult?,
+    onDismiss: () -> Unit,
+) {
+    val current = result ?: return
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("好")
+            }
+        },
+        icon = {
+            Image(
+                painter = painterResource(
+                    if (current.error) {
+                        TablerOutline.drawable.tabler_ic_alert_circle_outline
+                    } else {
+                        TablerOutline.drawable.tabler_ic_check_outline
+                    },
+                ),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(
+                    if (current.error) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                ),
+                modifier = Modifier.size(28.dp),
+            )
+        },
+        title = {
+            Text(
+                text = if (current.error) "操作失败" else "操作完成",
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Text(
+                text = current.text,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }
 
 @Composable

@@ -335,7 +335,6 @@ fun VideoToGifScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        result?.let { StatusBanner(text = it.text, error = it.error) }
     }
 
     if (showSheet && picked != null && info != null) {
@@ -489,10 +488,10 @@ fun VideoToGifScreen(
                         }
                     },
                 )
-                result?.let { StatusBanner(text = it.text, error = it.error) }
             }
         }
     }
+    ResultDialog(result = result, onDismiss = { result = null })
 }
 
 @Composable
@@ -668,8 +667,8 @@ fun GifToVideoScreen(
                 }
             },
         )
-        result?.let { StatusBanner(text = it.text, error = it.error) }
     }
+    ResultDialog(result = result, onDismiss = { result = null })
 }
 
 private suspend fun gifToVideo(

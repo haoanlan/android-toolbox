@@ -2,27 +2,32 @@ package com.haoanlan.toolbox.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.os.Environment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +52,8 @@ import com.haoanlan.toolbox.media.MediaFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -104,8 +111,8 @@ fun ExtractAudioScreen(
                 }
             },
         )
-        result?.let { StatusBanner(text = it.text, error = it.error) }
     }
+    ResultDialog(result = result, onDismiss = { result = null })
 }
 
 private suspend fun extractAudio(
@@ -158,6 +165,15 @@ fun ExportFramesScreen(
     var png by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<UiResult?>(null) }
+    val retrieverState = remember { mutableStateOf<MediaMetadataRetriever?>(null) }
+    val frameMutex = remember { Mutex() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            retrieverState.value?.release()
+            retrieverState.value = null
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -171,21 +187,40 @@ fun ExportFramesScreen(
 
     LaunchedEffect(picked?.uri) {
         val file = picked ?: return@LaunchedEffect
+        retrieverState.value?.release()
+        retrieverState.value = null
         try {
             meta = loadVideoMeta(context, file)
+            retrieverState.value = withContext(Dispatchers.IO) {
+                runCatching {
+                    MediaMetadataRetriever().apply { setDataSource(context, file.uri) }
+                }.getOrNull()
+            }
         } catch (t: Throwable) {
             result = UiResult("读取视频失败：${t.describe()}", true)
         }
     }
 
-    LaunchedEffect(picked?.uri, meta, positionMs) {
-        val file = picked ?: return@LaunchedEffect
+    val frameRetriever = retrieverState.value
+    LaunchedEffect(picked?.uri, meta, positionMs, frameRetriever) {
         val videoMeta = meta ?: return@LaunchedEffect
-        previewLoading = true
-        delay(90)
+        val retriever = frameRetriever ?: return@LaunchedEffect
+        if (preview == null) previewLoading = true
+        delay(60)
         val safeTime = positionMs.coerceIn(0L, (videoMeta.durationMs - 1).coerceAtLeast(0L))
-        val bitmap = runCatching { loadFrameBitmap(context, file.uri, safeTime) }.getOrNull()
-        preview = bitmap?.asImageBitmap()
+        val bitmap = withContext(Dispatchers.IO) {
+            frameMutex.withLock {
+                runCatching {
+                    retriever.getFrameAtTime(
+                        safeTime * 1000,
+                        MediaMetadataRetriever.OPTION_CLOSEST,
+                    )
+                }.getOrNull()
+            }
+        }
+        if (bitmap != null) {
+            preview = bitmap.asImageBitmap()
+        }
         previewLoading = false
     }
 
@@ -222,7 +257,7 @@ fun ExportFramesScreen(
                         contentScale = ContentScale.Fit,
                     )
                 }
-                if (previewLoading) {
+                if (frame == null && previewLoading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(26.dp),
                         color = Color.White,
@@ -261,19 +296,24 @@ fun ExportFramesScreen(
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            val formats = listOf(true to "PNG", false to "JPG")
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                formats.forEachIndexed { index, (isPng, label) ->
-                    SegmentedButton(
-                        selected = png == isPng,
-                        onClick = { png = isPng },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = formats.size),
-                        modifier = Modifier.weight(1f),
-                        icon = {},
-                    ) {
-                        Text(label, fontSize = 12.sp)
-                    }
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ExportFormatOption(
+                    title = "PNG",
+                    subtitle = "无损，文件较大",
+                    selected = png,
+                    onClick = { png = true },
+                    modifier = Modifier.weight(1f),
+                )
+                ExportFormatOption(
+                    title = "JPG",
+                    subtitle = "体积小，适合分享",
+                    selected = !png,
+                    onClick = { png = false },
+                    modifier = Modifier.weight(1f),
+                )
             }
             PrimaryActionButton(
                 text = "导出当前帧",
@@ -299,7 +339,85 @@ fun ExportFramesScreen(
                 },
             )
         }
-        result?.let { StatusBanner(text = it.text, error = it.error) }
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+@Composable
+private fun ExportFormatOption(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 10.sp,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        },
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onPrimaryContainer),
+                    )
+                }
+            }
+        }
     }
 }
 
