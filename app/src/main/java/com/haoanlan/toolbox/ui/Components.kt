@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
@@ -49,6 +50,13 @@ fun toolAccent(tool: Tool): Color {
 }
 
 @Composable
+fun toolboxTopGradientBrush(): Brush {
+    val background = MaterialTheme.colorScheme.background
+    val top = lerp(background, MaterialTheme.colorScheme.primaryContainer, 0.55f)
+    return Brush.verticalGradient(0f to top, 0.36f to background, 1f to background)
+}
+
+@Composable
 fun PageHeader(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
@@ -65,7 +73,7 @@ fun PageHeader(title: String, subtitle: String) {
 }
 
 @Composable
-fun SectionHeader(title: String, countLabel: String) {
+fun SectionHeader(title: String, countLabel: String = "") {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -128,15 +136,6 @@ fun FeaturedToolCard(
         shadowElevation = 0.dp,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(tool.iconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(accent.copy(alpha = 0.07f)),
-                modifier = Modifier
-                    .size(190.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 42.dp, y = 36.dp),
-            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -208,7 +207,6 @@ fun MediumToolCard(
         shape = shape,
         color = background,
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier
@@ -263,7 +261,6 @@ fun CompactToolCard(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier

@@ -3,9 +3,17 @@ package com.haoanlan.toolbox.ui
 import android.app.Activity
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -65,8 +74,14 @@ fun ToolboxRoot() {
     val prefs = remember {
         context.getSharedPreferences("toolbox", Context.MODE_PRIVATE)
     }
-    var darkTheme by rememberSaveable {
-        mutableStateOf(prefs.getBoolean("dark_theme", false))
+    var themeMode by rememberSaveable {
+        mutableStateOf(prefs.getString("theme_mode", "light") ?: "light")
+    }
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> systemDark
     }
     val view = LocalView.current
 
@@ -83,9 +98,15 @@ fun ToolboxRoot() {
     ToolboxTheme(darkTheme = darkTheme) {
         ToolboxApp(
             darkTheme = darkTheme,
+            themeMode = themeMode,
+            onThemeModeChange = { mode ->
+                themeMode = mode
+                prefs.edit().putString("theme_mode", mode).apply()
+            },
             onToggleTheme = {
-                darkTheme = !darkTheme
-                prefs.edit().putBoolean("dark_theme", darkTheme).apply()
+                val next = if (darkTheme) "light" else "dark"
+                themeMode = next
+                prefs.edit().putString("theme_mode", next).apply()
             },
         )
     }
@@ -95,6 +116,8 @@ fun ToolboxRoot() {
 @Composable
 private fun ToolboxApp(
     darkTheme: Boolean,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
     onToggleTheme: () -> Unit,
 ) {
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -106,34 +129,68 @@ private fun ToolboxApp(
         selectedId = null
     }
 
-    if (selected != null) {
-        ToolDetailScreen(tool = selected, onBack = { selectedId = null })
-    } else {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = {
-                ToolboxTopBar(
-                    darkTheme = darkTheme,
-                    onToggleTheme = onToggleTheme,
-                )
-            },
-            bottomBar = {
-                ToolboxBottomBar(
-                    selectedIndex = tabIndex,
-                    onSelect = { tabIndex = it },
-                )
-            },
-        ) { innerPadding ->
-            Box(
+    AnimatedContent(
+        targetState = selected,
+        transitionSpec = {
+            if (targetState != null) {
+                (fadeIn(tween(240)) + slideInHorizontally(tween(300)) { it / 8 }) togetherWith
+                    fadeOut(tween(160))
+            } else {
+                fadeIn(tween(240)) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally(tween(280)) { it / 8 })
+            }
+        },
+        label = "detail",
+    ) { tool ->
+        if (tool != null) {
+            ToolDetailScreen(tool = tool, onBack = { selectedId = null })
+        } else {
+            Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                stateHolder.SaveableStateProvider(tabIndex) {
-                    when (tabIndex) {
-                        0 -> VideoToolsScreen(onOpen = { selectedId = it.id })
-                        else -> GifToolsScreen(onOpen = { selectedId = it.id })
+                    .background(toolboxTopGradientBrush()),
+                containerColor = Color.Transparent,
+                topBar = {
+                    ToolboxTopBar(
+                        darkTheme = darkTheme,
+                        onToggleTheme = onToggleTheme,
+                    )
+                },
+                bottomBar = {
+                    ToolboxBottomBar(
+                        selectedIndex = tabIndex,
+                        onSelect = { tabIndex = it },
+                    )
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    AnimatedContent(
+                        targetState = tabIndex,
+                        transitionSpec = {
+                            val forward = targetState > initialState
+                            (slideInHorizontally(tween(280)) { width ->
+                                if (forward) width / 12 else -width / 12
+                            } + fadeIn(tween(240))) togetherWith
+                                (slideOutHorizontally(tween(280)) { width ->
+                                    if (forward) -width / 12 else width / 12
+                                } + fadeOut(tween(180)))
+                        },
+                        label = "tabs",
+                    ) { tab ->
+                        stateHolder.SaveableStateProvider(tab) {
+                            when (tab) {
+                                0 -> VideoToolsScreen(onOpen = { selectedId = it.id })
+                                1 -> GifToolsScreen(onOpen = { selectedId = it.id })
+                                else -> SettingsScreen(
+                                    themeMode = themeMode,
+                                    onThemeModeChange = onThemeModeChange,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -193,8 +250,8 @@ private fun ToolboxTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
             actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
@@ -209,6 +266,7 @@ private fun ToolboxBottomBar(
     val tabs = listOf(
         "视频" to TablerOutline.drawable.tabler_ic_video_outline,
         "GIF" to TablerOutline.drawable.tabler_ic_photo_video_outline,
+        "设置" to TablerOutline.drawable.tabler_ic_settings_outline,
     )
 
     NavigationBar(
@@ -255,7 +313,7 @@ private fun ToolDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(toolboxTopGradientBrush())
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {

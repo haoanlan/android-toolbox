@@ -1,6 +1,9 @@
 package com.haoanlan.toolbox.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -14,63 +17,81 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF8B5000),
+    primary = Color(0xFF3D5FA8),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDCBE),
-    onPrimaryContainer = Color(0xFF2C1600),
-    secondary = Color(0xFF52634F),
+    primaryContainer = Color(0xFFDAE2FF),
+    onPrimaryContainer = Color(0xFF001A41),
+    inversePrimary = Color(0xFFB0C6FF),
+    secondary = Color(0xFF586578),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD5E8CF),
-    onSecondaryContainer = Color(0xFF111F10),
-    tertiary = Color(0xFF3C6472),
+    secondaryContainer = Color(0xFFDBE2F1),
+    onSecondaryContainer = Color(0xFF151D2A),
+    tertiary = Color(0xFF73597D),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFC0E9F9),
-    onTertiaryContainer = Color(0xFF001F28),
-    background = Color(0xFFFFF8F3),
-    onBackground = Color(0xFF221A12),
-    surface = Color(0xFFFFF8F3),
-    onSurface = Color(0xFF221A12),
-    surfaceVariant = Color(0xFFF2E1D4),
-    onSurfaceVariant = Color(0xFF52443A),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFDF2E9),
-    surfaceContainer = Color(0xFFF7ECE3),
-    surfaceContainerHigh = Color(0xFFF2E7DD),
-    surfaceContainerHighest = Color(0xFFECE1D7),
-    outline = Color(0xFF85746A),
-    outlineVariant = Color(0xFFD7C3B7),
+    tertiaryContainer = Color(0xFFFBD8FF),
+    onTertiaryContainer = Color(0xFF2B1735),
+    background = Color(0xFFF7F9FE),
+    onBackground = Color(0xFF191C20),
+    surface = Color(0xFFF7F9FE),
+    onSurface = Color(0xFF191C20),
+    surfaceVariant = Color(0xFFE0E2EB),
+    onSurfaceVariant = Color(0xFF44474E),
+    surfaceTint = Color(0xFF3D5FA8),
+    inverseSurface = Color(0xFF2E3036),
+    inverseOnSurface = Color(0xFFF0F0F7),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+    outline = Color(0xFF74777F),
+    outlineVariant = Color(0xFFC4C6D0),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFF7F9FE),
+    surfaceDim = Color(0xFFD7DAE0),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF1F4FA),
+    surfaceContainer = Color(0xFFEBEEF5),
+    surfaceContainerHigh = Color(0xFFE5E8EF),
+    surfaceContainerHighest = Color(0xFFDFE3EA),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFFB676),
-    onPrimary = Color(0xFF482800),
-    primaryContainer = Color(0xFF683D00),
-    onPrimaryContainer = Color(0xFFFFDCBF),
-    secondary = Color(0xFFB9CCB6),
-    onSecondary = Color(0xFF253423),
-    secondaryContainer = Color(0xFF3B4B38),
-    onSecondaryContainer = Color(0xFFD5E8CF),
-    tertiary = Color(0xFFA4CCDB),
-    onTertiary = Color(0xFF053541),
-    tertiaryContainer = Color(0xFF244E5B),
-    onTertiaryContainer = Color(0xFFC0E9F9),
-    background = Color(0xFF16120C),
-    onBackground = Color(0xFFEDE0D4),
-    surface = Color(0xFF16120C),
-    onSurface = Color(0xFFEDE0D4),
-    surfaceVariant = Color(0xFF52443A),
-    onSurfaceVariant = Color(0xFFD7C3B7),
-    surfaceContainerLowest = Color(0xFF110D08),
-    surfaceContainerLow = Color(0xFF1F1A14),
-    surfaceContainer = Color(0xFF231D17),
-    surfaceContainerHigh = Color(0xFF2E2821),
-    surfaceContainerHighest = Color(0xFF39322B),
-    outline = Color(0xFFA08D80),
-    outlineVariant = Color(0xFF52443A),
+    primary = Color(0xFFB0C6FF),
+    onPrimary = Color(0xFF003067),
+    primaryContainer = Color(0xFF234B96),
+    onPrimaryContainer = Color(0xFFDAE2FF),
+    inversePrimary = Color(0xFF3D5FA8),
+    secondary = Color(0xFFBCC7DB),
+    onSecondary = Color(0xFF263040),
+    secondaryContainer = Color(0xFF3D4757),
+    onSecondaryContainer = Color(0xFFDBE2F1),
+    tertiary = Color(0xFFDEBCE5),
+    onTertiary = Color(0xFF44294D),
+    tertiaryContainer = Color(0xFF5C4055),
+    onTertiaryContainer = Color(0xFFFBD8FF),
+    background = Color(0xFF111318),
+    onBackground = Color(0xFFE2E2E6),
+    surface = Color(0xFF111318),
+    onSurface = Color(0xFFE2E2E6),
+    surfaceVariant = Color(0xFF44474E),
+    onSurfaceVariant = Color(0xFFC4C6D0),
+    surfaceTint = Color(0xFFB0C6FF),
+    inverseSurface = Color(0xFFE2E2E6),
+    inverseOnSurface = Color(0xFF2E3036),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF8E9099),
+    outlineVariant = Color(0xFF44474E),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF383A40),
+    surfaceDim = Color(0xFF111318),
+    surfaceContainerLowest = Color(0xFF0C0E13),
+    surfaceContainerLow = Color(0xFF191C20),
+    surfaceContainer = Color(0xFF1D2024),
+    surfaceContainerHigh = Color(0xFF272A2F),
+    surfaceContainerHighest = Color(0xFF32353A),
 )
 
 private val ToolboxTypography = Typography(
@@ -133,12 +154,56 @@ private val ToolboxShapes = Shapes(
 )
 
 @Composable
+private fun animatedColor(target: Color): Color {
+    return animateColorAsState(
+        targetValue = target,
+        animationSpec = tween(durationMillis = 280),
+        label = "themeColor",
+    ).value
+}
+
+@Composable
+private fun animatedColorScheme(target: ColorScheme): ColorScheme {
+    return target.copy(
+        primary = animatedColor(target.primary),
+        onPrimary = animatedColor(target.onPrimary),
+        primaryContainer = animatedColor(target.primaryContainer),
+        onPrimaryContainer = animatedColor(target.onPrimaryContainer),
+        secondary = animatedColor(target.secondary),
+        onSecondary = animatedColor(target.onSecondary),
+        secondaryContainer = animatedColor(target.secondaryContainer),
+        onSecondaryContainer = animatedColor(target.onSecondaryContainer),
+        tertiary = animatedColor(target.tertiary),
+        onTertiary = animatedColor(target.onTertiary),
+        tertiaryContainer = animatedColor(target.tertiaryContainer),
+        onTertiaryContainer = animatedColor(target.onTertiaryContainer),
+        background = animatedColor(target.background),
+        onBackground = animatedColor(target.onBackground),
+        surface = animatedColor(target.surface),
+        onSurface = animatedColor(target.onSurface),
+        surfaceVariant = animatedColor(target.surfaceVariant),
+        onSurfaceVariant = animatedColor(target.onSurfaceVariant),
+        error = animatedColor(target.error),
+        onError = animatedColor(target.onError),
+        outline = animatedColor(target.outline),
+        outlineVariant = animatedColor(target.outlineVariant),
+        surfaceContainerLowest = animatedColor(target.surfaceContainerLowest),
+        surfaceContainerLow = animatedColor(target.surfaceContainerLow),
+        surfaceContainer = animatedColor(target.surfaceContainer),
+        surfaceContainerHigh = animatedColor(target.surfaceContainerHigh),
+        surfaceContainerHighest = animatedColor(target.surfaceContainerHighest),
+    )
+}
+
+@Composable
 fun ToolboxTheme(
     darkTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val target = if (darkTheme) DarkColors else LightColors
+    val colorScheme = animatedColorScheme(target)
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = colorScheme,
         typography = ToolboxTypography,
         shapes = ToolboxShapes,
         content = content,

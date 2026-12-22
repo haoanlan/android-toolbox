@@ -12,13 +12,13 @@ data class Tool(
     val accent: Color,
 )
 
-private val AccentAmber = Color(0xFFB47310)
-private val AccentCoral = Color(0xFFD95F4B)
-private val AccentMint = Color(0xFF1F9472)
-private val AccentSky = Color(0xFF3F74CE)
-private val AccentViolet = Color(0xFF7359C9)
-private val AccentPink = Color(0xFFC25B87)
-private val AccentTeal = Color(0xFF178C99)
+private val AccentAmber = Color(0xFF3F6FD8)
+private val AccentCoral = Color(0xFFB45C80)
+private val AccentMint = Color(0xFF2A8C86)
+private val AccentSky = Color(0xFF3E86C6)
+private val AccentViolet = Color(0xFF5E58C4)
+private val AccentPink = Color(0xFF8C5AA8)
+private val AccentTeal = Color(0xFF1F8FA8)
 
 val videoTools = listOf(
     Tool(
