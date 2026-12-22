@@ -62,6 +62,12 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
+
+    sourceSets {
+        getByName("main") {
+            baselineProfiles.srcDirs("src/main/baselineProfiles")
+        }
+    }
 }
 
 dependencies {
