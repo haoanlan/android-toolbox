@@ -1,15 +1,16 @@
 package com.haoanlan.toolbox.ui
 
+import android.app.Activity
+import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,15 +21,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.ShortNavigationBarItemDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,20 +44,59 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.allTools
+import com.haoanlan.toolbox.ui.theme.ToolboxTheme
 
 @Composable
-fun ToolboxApp() {
+fun ToolboxRoot() {
+    val context = LocalContext.current
+    val prefs = remember {
+        context.getSharedPreferences("toolbox", Context.MODE_PRIVATE)
+    }
+    var darkTheme by rememberSaveable {
+        mutableStateOf(prefs.getBoolean("dark_theme", false))
+    }
+    val view = LocalView.current
+
+    SideEffect {
+        if (!view.isInEditMode) {
+            (view.context as? Activity)?.window?.let { window ->
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
+            }
+        }
+    }
+
+    ToolboxTheme(darkTheme = darkTheme) {
+        ToolboxApp(
+            darkTheme = darkTheme,
+            onToggleTheme = {
+                darkTheme = !darkTheme
+                prefs.edit().putBoolean("dark_theme", darkTheme).apply()
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToolboxApp(
+    darkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+) {
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = remember(selectedId) { allTools.firstOrNull { it.id == selectedId } }
@@ -62,80 +106,143 @@ fun ToolboxApp() {
         selectedId = null
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        if (selected != null) {
-            ToolDetailScreen(tool = selected, onBack = { selectedId = null })
-        } else {
-            stateHolder.SaveableStateProvider(tabIndex) {
-                when (tabIndex) {
-                    0 -> VideoToolsScreen(onOpen = { selectedId = it.id })
-                    else -> GifToolsScreen(onOpen = { selectedId = it.id })
+    if (selected != null) {
+        ToolDetailScreen(tool = selected, onBack = { selectedId = null })
+    } else {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                ToolboxTopBar(
+                    darkTheme = darkTheme,
+                    onToggleTheme = onToggleTheme,
+                )
+            },
+            bottomBar = {
+                ToolboxBottomBar(
+                    selectedIndex = tabIndex,
+                    onSelect = { tabIndex = it },
+                )
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                stateHolder.SaveableStateProvider(tabIndex) {
+                    when (tabIndex) {
+                        0 -> VideoToolsScreen(onOpen = { selectedId = it.id })
+                        else -> GifToolsScreen(onOpen = { selectedId = it.id })
+                    }
                 }
             }
-            BottomNav(
-                selectedIndex = tabIndex,
-                onSelect = { tabIndex = it },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BottomNav(
+private fun ToolboxTopBar(
+    darkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(TablerOutline.drawable.tabler_ic_tool_outline),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+                Text(
+                    text = "工具箱",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    letterSpacing = 0.4.sp,
+                )
+            }
+        },
+        actions = {
+            IconButton(onClick = onToggleTheme) {
+                Image(
+                    painter = painterResource(
+                        if (darkTheme) {
+                            TablerOutline.drawable.tabler_ic_sun_outline
+                        } else {
+                            TablerOutline.drawable.tabler_ic_moon_outline
+                        },
+                    ),
+                    contentDescription = if (darkTheme) "切换到浅色" else "切换到深色",
+                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.background,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
+}
+
+@Composable
+private fun ToolboxBottomBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val tabs = listOf(
         "视频" to TablerOutline.drawable.tabler_ic_video_outline,
-        "GIF" to TablerOutline.drawable.tabler_ic_gif_outline,
+        "GIF" to TablerOutline.drawable.tabler_ic_photo_video_outline,
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 52.dp, vertical = 10.dp),
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 0.dp,
     ) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 12.dp,
-        ) {
-            ShortNavigationBar(
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                windowInsets = WindowInsets(0, 0, 0, 0),
-            ) {
-                tabs.forEachIndexed { index, (label, iconRes) ->
-                    ShortNavigationBarItem(
-                        selected = selectedIndex == index,
-                        onClick = { onSelect(index) },
-                        icon = {
-                            Image(
-                                painter = painterResource(iconRes),
-                                contentDescription = null,
-                                colorFilter = ColorFilter.tint(LocalContentColor.current),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        },
-                        label = { Text(label) },
-                        colors = ShortNavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            selectedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
+        tabs.forEachIndexed { index, (label, iconRes) ->
+            NavigationBarItem(
+                selected = selectedIndex == index,
+                onClick = { onSelect(index) },
+                icon = {
+                    Image(
+                        painter = painterResource(iconRes),
+                        contentDescription = label,
+                        colorFilter = ColorFilter.tint(LocalContentColor.current),
+                        modifier = Modifier.size(24.dp),
                     )
-                }
-            }
+                },
+                label = {
+                    Text(
+                        text = label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
         }
     }
 }
@@ -170,6 +277,7 @@ private fun ToolDetailScreen(
                 text = tool.title,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -192,6 +300,7 @@ private fun ToolDetailScreen(
                     text = tool.title,
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -205,7 +314,7 @@ private fun ToolDetailScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .border(
                             width = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant,
