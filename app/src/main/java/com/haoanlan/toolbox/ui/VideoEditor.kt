@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +105,8 @@ private fun VideoPreviewPlayer(
     onCompleted: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val playingNow by rememberUpdatedState(playing)
+    val completedNow by rememberUpdatedState(onCompleted)
     AndroidView(
         factory = { context ->
             VideoView(context).apply {
@@ -112,9 +115,9 @@ private fun VideoPreviewPlayer(
                     if (mediaPlayer.duration > 0) {
                         onDuration(mediaPlayer.duration.toLong())
                     }
-                    if (playing) start()
+                    if (playingNow) start()
                 }
-                setOnCompletionListener { onCompleted() }
+                setOnCompletionListener { completedNow() }
                 setVideoURI(uri)
                 onVideoView(this)
             }

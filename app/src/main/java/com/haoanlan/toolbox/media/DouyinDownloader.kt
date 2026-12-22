@@ -32,6 +32,7 @@ object DouyinDownloader {
         val imageUrls: List<String>,
         val qualityLabel: String? = null,
         val previewVideoUrl: String? = null,
+        val videoAltUrls: List<String> = emptyList(),
     )
 
     data class Saved(
@@ -83,17 +84,31 @@ object DouyinDownloader {
             }
             Saved(video = false, names = names)
         } else {
-            val videoUrl = media.videoUrl ?: throw IOException("作品里没有视频地址")
+            val candidates = (listOfNotNull(media.videoUrl) + media.videoAltUrls)
+                .filter { it.isNotBlank() }
+                .distinct()
+            if (candidates.isEmpty()) throw IOException("作品里没有视频地址")
             val name = "$base.mp4"
-            downloadToMediaStore(
-                context = context,
-                url = videoUrl,
-                mime = "video/mp4",
-                directory = Environment.DIRECTORY_MOVIES,
-                displayName = name,
-                onProgress = onProgress,
+            var lastError: Throwable? = null
+            for (url in candidates) {
+                try {
+                    downloadToMediaStore(
+                        context = context,
+                        url = url,
+                        mime = "video/mp4",
+                        directory = Environment.DIRECTORY_MOVIES,
+                        displayName = name,
+                        onProgress = onProgress,
+                    )
+                    return@withContext Saved(video = true, names = listOf(name))
+                } catch (t: Throwable) {
+                    lastError = t
+                }
+            }
+            throw IOException(
+                "原画下载失败（尝试 ${candidates.size} 个通道）：${lastError?.message ?: "未知错误"}",
+                lastError,
             )
-            Saved(video = true, names = listOf(name))
         }
     }
 
@@ -154,10 +169,11 @@ object DouyinDownloader {
 
     private fun safeBase(raw: String): String {
         val cleaned = raw
+            .filterNot { it.isHighSurrogate() || it.isLowSurrogate() }
             .replace(Regex("[\\\\/:*?\"<>|#\\r\\n]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        return cleaned.take(36).trim().ifBlank { "douyin" }
+        return cleaned.take(28).trim().ifBlank { "douyin" }
     }
 
     private fun resolveAwemeId(shareText: String): String {
@@ -322,16 +338,17 @@ object DouyinDownloader {
         var videoUrl: String? = null
         var qualityLabel: String? = null
         var previewVideoUrl: String? = null
+        var videoAltUrls: List<String> = emptyList()
 
         if (imageUrls.isEmpty()) {
             val best = extractBestQuality(video)
             previewVideoUrl = best?.url ?: normalizePlayUrl(
                 firstUrl(video?.optJSONObject("play_addr")?.optJSONArray("url_list")),
             )
-            val originalUrl = originalPlayUrl(video)
-            val originalSize = originalUrl?.let { probeSize(it) }
-            if (originalUrl != null && originalSize != null && originalSize > 0) {
-                videoUrl = originalUrl
+            val original = pickOriginalPlay(video)
+            if (original != null) {
+                videoUrl = original.first
+                videoAltUrls = original.second
                 qualityLabel = "原画"
             } else if (best != null) {
                 videoUrl = best.url
@@ -404,18 +421,29 @@ object DouyinDownloader {
             .replace("ratio=720p", "ratio=1080p")
     }
 
-    private fun originalPlayUrl(video: JSONObject?): String? {
+    private fun originalPlayUrls(video: JSONObject?): List<String> {
         val uri = video?.optJSONObject("play_addr")?.optString("uri")?.trim().orEmpty()
-        if (uri.isBlank()) return null
-        return "https://aweme.snssdk.com/aweme/v1/play/?video_id=" +
-            URLEncoder.encode(uri, "UTF-8") + "&ratio=default&line=0"
+        if (uri.isBlank()) return emptyList()
+        val encoded = URLEncoder.encode(uri, "UTF-8")
+        return listOf(
+            "https://www.douyin.com/aweme/v1/play/?video_id=$encoded&ratio=default&line=0",
+            "https://www.iesdouyin.com/aweme/v1/play/?video_id=$encoded&ratio=default&line=0",
+            "https://aweme.snssdk.com/aweme/v1/play/?video_id=$encoded&ratio=default&line=0",
+            "https://aweme-hl.snssdk.com/aweme/v1/play/?video_id=$encoded&ratio=default&line=0",
+        )
+    }
+
+    private fun pickOriginalPlay(video: JSONObject?): Pair<String, List<String>>? {
+        val urls = originalPlayUrls(video)
+        val working = urls.firstOrNull { url -> (probeSize(url) ?: 0L) > 0L } ?: return null
+        return working to urls.filter { it != working }
     }
 
     private fun probeSize(url: String): Long? {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = true
-        conn.connectTimeout = 12000
-        conn.readTimeout = 12000
+        conn.connectTimeout = 8000
+        conn.readTimeout = 8000
         conn.setRequestProperty("User-Agent", UA)
         conn.setRequestProperty("Referer", "https://www.douyin.com/")
         conn.setRequestProperty("Range", "bytes=0-0")
@@ -506,10 +534,10 @@ object DouyinDownloader {
                 }
             }
             previewVideoUrl = normalizePlayUrl(rawVideoUrl)
-            val originalUrl = originalPlayUrl(video)
-            val originalSize = originalUrl?.let { probeSize(it) }
-            if (originalUrl != null && originalSize != null && originalSize > 0) {
-                videoUrl = originalUrl
+            val original = pickOriginalPlay(video)
+            if (original != null) {
+                videoUrl = original.first
+                videoAltUrls = original.second
                 qualityLabel = "原画"
             } else {
                 videoUrl = previewVideoUrl
@@ -532,6 +560,7 @@ object DouyinDownloader {
             imageUrls = imageUrls,
             qualityLabel = qualityLabel,
             previewVideoUrl = previewVideoUrl,
+            videoAltUrls = videoAltUrls,
         )
     }
 
@@ -584,13 +613,14 @@ object DouyinDownloader {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.instanceFollowRedirects = true
         conn.connectTimeout = 20000
-        conn.readTimeout = 30000
+        conn.readTimeout = 60000
         conn.setRequestProperty("User-Agent", UA)
         conn.setRequestProperty("Referer", "https://www.douyin.com/")
         conn.setRequestProperty("Accept", "*/*")
+        conn.setRequestProperty("Connection", "close")
         try {
             val code = conn.responseCode
-            if (code !in 200..299) throw IOException("下载失败（HTTP $code）")
+            if (code !in 200..299) throw IOException("HTTP $code")
             val total = conn.contentLengthLong
             var written = 0L
             var lastReported = 0L
