@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -225,26 +227,31 @@ fun ExportFramesScreen(
         previewLoading = false
     }
 
-    FeatureColumn(modifier = modifier) {
-        Text(
-            text = tool.summary,
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        PickFileCard(
-            title = if (picked == null) "选择视频文件" else "重新选择视频",
-            subtitle = "MP4 / MOV / MKV 等",
-            fileName = picked?.name,
-            onClick = { picker.launch(arrayOf("video/*")) },
-        )
+    Column(
+        modifier = modifier.fillMaxSize(),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 10.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            PickFileCard(
+                title = if (picked == null) "选择视频文件" else "重新选择视频",
+                subtitle = "MP4 / MOV / MKV 等",
+                fileName = picked?.name,
+                onClick = { picker.launch(arrayOf("video/*")) },
+            )
 
-        val videoMeta = meta
-        if (picked != null && videoMeta != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
+            val videoMeta = meta
+            if (picked != null && videoMeta != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color.Black),
                 contentAlignment = Alignment.Center,
@@ -316,29 +323,40 @@ fun ExportFramesScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
-            PrimaryActionButton(
-                text = "导出当前帧",
-                enabled = !busy,
-                busy = busy,
-                onClick = {
-                    val file = picked
-                    if (file != null && !busy) {
-                        val current = positionMs
-                        scope.launch {
-                            busy = true
-                            result = null
-                            try {
-                                val name = exportSingleFrame(context, file, current, png)
-                                result = UiResult("已保存到 相册/工具箱：$name", false)
-                            } catch (t: Throwable) {
-                                result = UiResult("导出失败：${t.describe()}", true)
-                            } finally {
-                                busy = false
+            }
+        }
+        if (picked != null && meta != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 10.dp, bottom = 14.dp),
+            ) {
+                PrimaryActionButton(
+                    text = "导出当前帧",
+                    enabled = !busy,
+                    busy = busy,
+                    onClick = {
+                        val file = picked
+                        if (file != null && !busy) {
+                            val current = positionMs
+                            scope.launch {
+                                busy = true
+                                result = null
+                                try {
+                                    val name = exportSingleFrame(context, file, current, png)
+                                    result = UiResult("已保存到 相册/工具箱：$name", false)
+                                } catch (t: Throwable) {
+                                    result = UiResult("导出失败：${t.describe()}", true)
+                                } finally {
+                                    busy = false
+                                }
                             }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
     ResultDialog(result = result, onDismiss = { result = null })

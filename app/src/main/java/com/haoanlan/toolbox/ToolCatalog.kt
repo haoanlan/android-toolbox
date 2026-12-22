@@ -38,7 +38,7 @@ val videoTools = listOf(
     Tool(
         id = "export_frames",
         title = "视频导出帧",
-        summary = "按时间点或间隔批量导出 PNG / JPG",
+        summary = "选中画面，导出单帧 PNG / JPG",
         iconRes = TablerOutline.drawable.tabler_ic_photo_outline,
         accent = AccentMint,
     ),
