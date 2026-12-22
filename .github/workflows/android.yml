@@ -47,9 +47,10 @@ jobs:
 
       - name: Inspect baseline profile inputs
         run: |
-          find app/build -iname '*baseline*' -o -iname '*artprofile*' | sort | head -60
-          echo '--- files containing app package ---'
-          grep -rl 'haoanlan/toolbox' app/build/intermediates 2>/dev/null | head -20 || true
+          f=app/build/intermediates/combined_art_profile/release/compileReleaseArtProfile/baseline-prof.txt
+          echo "combined profile lines: $(wc -l < $f)"
+          echo "app profile lines: $(grep -c 'haoanlan/toolbox' $f)"
+          grep 'haoanlan/toolbox' $f | head -5
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
