@@ -96,7 +96,7 @@ fun FrameInterpolationScreen(
                     val stageText = when (p?.stage) {
                         null -> "准备补帧…"
                         Stage.DOWNLOADING_MODEL -> "下载 RIFE 模型 $percent%"
-                        Stage.PREPARING_MODEL -> "加载 RIFE 模型${p?.backend?.label?.let { "（$it）" } ?: ""}…"
+                        Stage.PREPARING_MODEL -> "加载 RIFE 模型（CPU）…"
                         Stage.PROCESSING -> "补帧中 $percent%"
                     }
                     Text(
@@ -121,7 +121,7 @@ fun FrameInterpolationScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Stage.PREPARING_MODEL -> Text(
-                            text = "正在尝试 GPU 加速，失败会自动回退 CPU",
+                            text = "使用 CPU 推理；画质不变，速度会比 GPU 慢一些",
                             modifier = Modifier.padding(top = 4.dp),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,

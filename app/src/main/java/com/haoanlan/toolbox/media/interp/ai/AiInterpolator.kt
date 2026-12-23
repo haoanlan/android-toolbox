@@ -89,16 +89,8 @@ class AiInterpolator private constructor(
             onStage: (AiBackend) -> Unit,
         ): AiInterpolator {
             val env = Environment.create(context)
-            val available = runCatching { env.getAvailableAccelerators() }.getOrDefault(emptySet<Accelerator>())
-            Log.i(TAG, "Available accelerators: $available")
-
-            val attempts = buildList {
-                if (Accelerator.GPU in available) {
-                    add(AiBackend.GPU)
-                    add(AiBackend.GPU_CPU)
-                }
-                add(AiBackend.CPU)
-            }
+            // The GPU accelerator crashes natively on some Android GPU drivers; CPU is the safe path.
+            val attempts = listOf(AiBackend.CPU)
             val probeA = FloatArray(model.inputWidth * model.inputHeight * 3) { (it % 97) / 96f }
             val probeB = FloatArray(probeA.size) { probeA[(it + 3 * 4) % probeA.size] }
             var lastError: Throwable? = null

@@ -12,8 +12,8 @@ android {
         applicationId = "com.haoanlan.toolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.12.8"
+        versionCode = 24
+        versionName = "0.12.9"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -93,7 +93,6 @@ dependencies {
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.9")
     implementation("com.google.ai.edge.litert:litert:2.4.1")
-    implementation("com.google.ai.edge.litert:litert-gpu:2.4.1")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
