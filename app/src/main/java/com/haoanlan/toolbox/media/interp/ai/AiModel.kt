@@ -45,7 +45,6 @@ enum class AiModel(
 
 /** The accelerator a model actually ended up on. */
 enum class AiBackend(val label: String) {
-    NPU("NPU"),
     GPU("GPU"),
     GPU_CPU("GPU + CPU"),
     CPU("CPU"),
