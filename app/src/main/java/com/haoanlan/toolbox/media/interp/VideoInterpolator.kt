@@ -14,6 +14,10 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
+import com.haoanlan.toolbox.media.interp.ai.AiBackend
+import com.haoanlan.toolbox.media.interp.ai.AiInterpolator
+import com.haoanlan.toolbox.media.interp.ai.AiModel
+import com.haoanlan.toolbox.media.interp.ai.ModelStore
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.coroutines.cancellation.CancellationException
@@ -41,11 +45,16 @@ data class InterpolationOptions(
     val highQuality: Boolean = false,
 )
 
+enum class Stage { DOWNLOADING_MODEL, PREPARING_MODEL, PROCESSING }
+
 data class InterpolationProgress(
     val fraction: Float,
     val framesWritten: Int,
     val renderFps: Float,
     val etaSeconds: Long,
+    val stage: Stage = Stage.PROCESSING,
+    val backend: AiBackend? = null,
+    val modelName: String? = null,
 )
 
 data class InterpolationResult(
@@ -84,6 +93,7 @@ class VideoInterpolator(
         var surfaceTexture: SurfaceTexture? = null
         var decoderSurface: Surface? = null
         var muxer: MediaMuxer? = null
+        var ai: AiInterpolator? = null
         val callbackThread = HandlerThread("frame-interp").apply { start() }
         var success = false
         try {
@@ -118,6 +128,22 @@ class VideoInterpolator(
                 }
             }
 
+            if (mode == InterpolationMode.RIFE) {
+                val model = AiModel.RIFE
+                val file = ModelStore.ensure(
+                    context,
+                    model,
+                    onProgress = { f ->
+                        onProgress(InterpolationProgress(f, 0, 0f, -1, Stage.DOWNLOADING_MODEL, modelName = model.displayName))
+                    },
+                    isCancelled = isCancelled,
+                )
+                if (isCancelled()) throw CancellationException("已取消")
+                ai = AiInterpolator.create(context, model, file) { backend ->
+                    onProgress(InterpolationProgress(0f, 0, 0f, -1, Stage.PREPARING_MODEL, backend, model.displayName))
+                }
+            }
+
             val picked = pickEncoder(options.codec.mime, srcW, srcH, fps)
                 ?.let { options.codec.mime to it }
                 ?: pickEncoder(MediaFormat.MIMETYPE_VIDEO_AVC, srcW, srcH, fps)
@@ -141,8 +167,16 @@ class VideoInterpolator(
 
             val eglCore = EglCore(inputSurface)
             egl = eglCore
-            val gl = FrameRenderer(srcW, srcH, choice.width, choice.height, mode, options.highQuality)
+            val gl = FrameRenderer(
+                srcW, srcH, choice.width, choice.height, mode, options.highQuality,
+                ai?.width ?: 0, ai?.height ?: 0,
+            )
             renderer = gl
+            val driver = ai?.let { AiDriver(mode, options.highQuality, it, gl) }
+            fun ingest(matrix: FloatArray) {
+                gl.ingest(matrix)
+                driver?.push(gl.readAiInput())
+            }
             val waiter = FrameWaiter()
             val st = SurfaceTexture(gl.oesTexture)
             surfaceTexture = st
@@ -229,18 +263,23 @@ class VideoInterpolator(
                             st.updateTexImage()
                             st.getTransformMatrix(texMatrix)
                             if (!havePrev) {
-                                gl.ingest(texMatrix)
+                                ingest(texMatrix)
                                 gl.advance()
                                 havePrev = true
                                 firstPts = pts
                                 prevPts = pts
                             } else if (pts > prevPts) {
-                                gl.ingest(texMatrix)
+                                ingest(texMatrix)
                                 while (outTime() < pts) {
                                     val t = outTime()
                                     if (t >= prevPts) {
                                         val phase = ((t - prevPts) / (pts - prevPts)).toFloat()
-                                        gl.renderOutput(phase)
+                                        if (driver != null) {
+                                            if (isCancelled()) throw CancellationException("已取消")
+                                            driver.render(phase)
+                                        } else {
+                                            gl.renderOutput(phase)
+                                        }
                                         emit(t.roundToLong())
                                     }
                                     outIndex++
@@ -275,7 +314,7 @@ class VideoInterpolator(
             state.finishAudio()
             mux.stop()
             success = true
-            onProgress(InterpolationProgress(1f, framesWritten, 0f, 0))
+            onProgress(InterpolationProgress(1f, framesWritten, 0f, 0, Stage.PROCESSING, ai?.backend))
             return InterpolationResult(
                 width = choice.width,
                 height = choice.height,
@@ -293,6 +332,7 @@ class VideoInterpolator(
             runCatching { encoder?.stop() }
             runCatching { encoder?.release() }
             runCatching { muxer?.release() }
+            runCatching { ai?.close() }
             runCatching { renderer?.release() }
             runCatching { decoderSurface?.release() }
             runCatching { surfaceTexture?.release() }
@@ -302,6 +342,74 @@ class VideoInterpolator(
             runCatching { audioExtractor?.release() }
             callbackThread.quitSafely()
             if (!success) output.delete()
+        }
+    }
+
+    private class AiDriver(
+        private val mode: InterpolationMode,
+        private val recursive: Boolean,
+        private val ai: AiInterpolator,
+        private val gl: FrameRenderer,
+    ) {
+        private var prev: FloatArray? = null
+        private var next: FloatArray? = null
+        private val nodes = HashMap<Int, FloatArray>()
+        private var uploaded = -1
+
+        fun push(frame: FloatArray) {
+            prev = next
+            next = frame
+            nodes.clear()
+            uploaded = -1
+        }
+
+        fun render(t: Float) {
+            if (prev == null || t <= 0.001f) {
+                gl.renderOutput(0f)
+                return
+            }
+            when {
+                mode == InterpolationMode.RIFE && !recursive -> {
+                    upload(GRID / 2)
+                    if (t < 0.5f) gl.renderAi(t, AiLayer.PREV, AiLayer.AI, t * 2f)
+                    else gl.renderAi(t, AiLayer.AI, AiLayer.NEXT, t * 2f - 1f)
+                }
+                mode == InterpolationMode.FILM -> {
+                    gl.uploadAi(ai.interpolate(prev!!, next!!, t))
+                    uploaded = -1
+                    gl.renderAi(t, AiLayer.AI, AiLayer.AI, 0f)
+                }
+                else -> {
+                    val k = (t * GRID).roundToInt()
+                    when {
+                        k <= 0 -> gl.renderOutput(0f)
+                        k >= GRID -> gl.renderOutput(1f)
+                        else -> {
+                            upload(k)
+                            gl.renderAi(k.toFloat() / GRID, AiLayer.AI, AiLayer.AI, 0f)
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun upload(k: Int) {
+            if (uploaded == k) return
+            gl.uploadAi(node(k))
+            uploaded = k
+        }
+
+        private fun node(k: Int): FloatArray = when {
+            k <= 0 -> prev!!
+            k >= GRID -> next!!
+            else -> nodes[k] ?: run {
+                val step = k and -k
+                ai.interpolate(node(k - step), node(k + step), 0.5f).also { nodes[k] = it }
+            }
+        }
+
+        companion object {
+            const val GRID = 8
         }
     }
 

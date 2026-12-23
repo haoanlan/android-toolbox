@@ -29,6 +29,7 @@ import com.haoanlan.toolbox.media.interp.InterpolationMode
 import com.haoanlan.toolbox.media.interp.InterpolationOptions
 import com.haoanlan.toolbox.media.interp.InterpolationProgress
 import com.haoanlan.toolbox.media.interp.OutputCodec
+import com.haoanlan.toolbox.media.interp.Stage
 import com.haoanlan.toolbox.media.interp.VideoInterpolator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,7 +77,7 @@ fun FrameInterpolationScreen(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             Text(
-                text = "输出 60fps · 保持原分辨率和时长 · 保留原音轨\nGPU 补帧会按画面运动生成中间帧，视频越长处理越久。",
+                text = "输出 60fps · 保持原分辨率和时长 · 保留原音轨\n首次使用会下载约 28.5 MB 的 RIFE 模型，之后离线可用。",
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
@@ -91,19 +92,41 @@ fun FrameInterpolationScreen(
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     val p = progress
+                    val percent = ((p?.fraction ?: 0f) * 100f).coerceIn(0f, 100f).toInt()
+                    val stageText = when (p?.stage) {
+                        null -> "准备补帧…"
+                        Stage.DOWNLOADING_MODEL -> "下载 RIFE 模型 $percent%"
+                        Stage.PREPARING_MODEL -> "加载 RIFE 模型${p?.backend?.label?.let { "（$it）" } ?: ""}…"
+                        Stage.PROCESSING -> "补帧中 $percent%"
+                    }
                     Text(
-                        text = if (p == null) "准备补帧…" else "补帧中 ${(p.fraction * 100f).coerceIn(0f, 100f).toInt()}%",
+                        text = stageText,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
-                    if (p != null && p.etaSeconds >= 0) {
-                        Text(
-                            text = "已处理 ${p.framesWritten} 帧 · 预计剩余 ${formatEta(p.etaSeconds)}",
+                    when (p?.stage) {
+                        Stage.PROCESSING -> if (p != null && p.etaSeconds >= 0) {
+                            Text(
+                                text = "已处理 ${p?.framesWritten ?: 0} 帧 · 预计剩余 ${formatEta(p?.etaSeconds ?: 0)}",
+                                modifier = Modifier.padding(top = 4.dp),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                        Stage.DOWNLOADING_MODEL -> Text(
+                            text = "模型只需下载一次，可以取消；下载完自动开始补帧",
                             modifier = Modifier.padding(top = 4.dp),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
+                        Stage.PREPARING_MODEL -> Text(
+                            text = "正在尝试 GPU 加速，失败会自动回退 CPU",
+                            modifier = Modifier.padding(top = 4.dp),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        else -> Unit
                     }
                     TextButton(
                         onClick = { cancelFlag.set(true) },
@@ -171,10 +194,10 @@ private suspend fun interpolateTo60(
             input = picked.uri,
             output = output,
             options = InterpolationOptions(
-                mode = InterpolationMode.BLOCK_MATCHING,
+                mode = InterpolationMode.RIFE,
                 codec = OutputCodec.AVC,
                 targetFps = 60,
-                highQuality = false,
+                highQuality = true,
             ),
             onProgress = onProgress,
             isCancelled = isCancelled,
