@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -42,6 +43,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -151,22 +153,65 @@ private fun VideoPreviewPlayer(
     )
 }
 
+data class CropFrame(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+)
+
+fun cropFrameFor(
+    videoAspect: Float,
+    targetAspect: Float,
+    scale: Float,
+    centerX: Float,
+    centerY: Float,
+): CropFrame {
+    val safeVideo = videoAspect.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
+    val safeTarget = targetAspect.takeIf { it.isFinite() && it > 0f } ?: safeVideo
+    val maxWidth: Float
+    val maxHeight: Float
+    if (safeVideo > safeTarget) {
+        maxWidth = safeTarget / safeVideo
+        maxHeight = 1f
+    } else {
+        maxWidth = 1f
+        maxHeight = safeVideo / safeTarget
+    }
+    val s = scale.coerceIn(0.2f, 1f)
+    val width = (maxWidth * s).coerceIn(0.01f, 1f)
+    val height = (maxHeight * s).coerceIn(0.01f, 1f)
+    val left = (centerX - width / 2f).coerceIn(0f, (1f - width).coerceAtLeast(0f))
+    val top = (centerY - height / 2f).coerceIn(0f, (1f - height).coerceAtLeast(0f))
+    return CropFrame(left, top, width, height)
+}
+
 @Composable
 fun VideoPreviewBox(
     aspectRatio: Float,
     modifier: Modifier = Modifier,
+    maxHeight: Dp = 260.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val safeAspect = aspectRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(safeAspect)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.Black),
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,
-        content = content,
-    )
+    ) {
+        val naturalHeight = maxWidth / safeAspect
+        val boxModifier = if (naturalHeight > maxHeight) {
+            Modifier.height(maxHeight).aspectRatio(safeAspect)
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(safeAspect)
+        }
+        Box(
+            modifier = boxModifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -178,6 +223,10 @@ fun VideoPlayerBox(
     onCompleted: () -> Unit,
     aspectRatio: Float,
     cropRatio: Float? = null,
+    cropScale: Float = 1f,
+    cropCenterX: Float = 0.5f,
+    cropCenterY: Float = 0.5f,
+    onCropChange: (Float, Float, Float) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     VideoPreviewBox(aspectRatio = aspectRatio, modifier = modifier) {
@@ -190,7 +239,14 @@ fun VideoPlayerBox(
             modifier = Modifier.fillMaxSize(),
         )
         if (cropRatio != null) {
-            CropOverlay(videoAspect = aspectRatio, cropAspect = cropRatio)
+            CropOverlay(
+                videoAspect = aspectRatio,
+                cropAspect = cropRatio,
+                cropScale = cropScale,
+                cropCenterX = cropCenterX,
+                cropCenterY = cropCenterY,
+                onCropChange = onCropChange,
+            )
         }
     }
 }
@@ -199,45 +255,184 @@ fun VideoPlayerBox(
 private fun CropOverlay(
     videoAspect: Float,
     cropAspect: Float,
+    cropScale: Float,
+    cropCenterX: Float,
+    cropCenterY: Float,
+    onCropChange: (Float, Float, Float) -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.fillMaxSize()) {
-        val target = cropAspect.coerceAtLeast(0.05f)
-        val fractionWidth: Float
-        val fractionHeight: Float
-        if (videoAspect > target) {
-            fractionWidth = target / videoAspect
-            fractionHeight = 1f
-        } else {
-            fractionWidth = 1f
-            fractionHeight = videoAspect / target
-        }
-        val cropWidth = size.width * fractionWidth
-        val cropHeight = size.height * fractionHeight
-        val left = (size.width - cropWidth) / 2f
-        val top = (size.height - cropHeight) / 2f
-        val right = left + cropWidth
-        val bottom = top + cropHeight
+    val scaleNow by rememberUpdatedState(cropScale)
+    val centerXNow by rememberUpdatedState(cropCenterX)
+    val centerYNow by rememberUpdatedState(cropCenterY)
+    val onChangeNow by rememberUpdatedState(onCropChange)
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(videoAspect, cropAspect) {
+                var mode = 0
+                var cornerIndex = 0
+                var baseScale = 1f
+                var baseCenterX = 0.5f
+                var baseCenterY = 0.5f
+                var baseFrame = CropFrame(0f, 0f, 1f, 1f)
+                var startPt = Offset.Zero
+                var oppositeX = 0.5f
+                var oppositeY = 0.5f
+                var maxFrame = CropFrame(0f, 0f, 1f, 1f)
+                detectDragGestures(
+                    onDragStart = { position ->
+                        val frame = cropFrameFor(
+                            videoAspect, cropAspect, scaleNow, centerXNow, centerYNow,
+                        )
+                        baseFrame = frame
+                        baseScale = scaleNow
+                        baseCenterX = centerXNow
+                        baseCenterY = centerYNow
+                        startPt = position
+                        maxFrame = cropFrameFor(videoAspect, cropAspect, 1f, 0.5f, 0.5f)
+                        val corners = listOf(
+                            Offset(frame.left * size.width, frame.top * size.height),
+                            Offset((frame.left + frame.width) * size.width, frame.top * size.height),
+                            Offset(frame.left * size.width, (frame.top + frame.height) * size.height),
+                            Offset(
+                                (frame.left + frame.width) * size.width,
+                                (frame.top + frame.height) * size.height,
+                            ),
+                        )
+                        val threshold = 28.dp.toPx()
+                        val hit = corners.indexOfFirst { corner ->
+                            val dx = position.x - corner.x
+                            val dy = position.y - corner.y
+                            dx * dx + dy * dy <= threshold * threshold
+                        }
+                        val inside = position.x >= frame.left * size.width &&
+                            position.x <= (frame.left + frame.width) * size.width &&
+                            position.y >= frame.top * size.height &&
+                            position.y <= (frame.top + frame.height) * size.height
+                        if (hit >= 0) {
+                            mode = 2
+                            cornerIndex = hit
+                            oppositeX = if (hit == 0 || hit == 2) {
+                                frame.left + frame.width
+                            } else {
+                                frame.left
+                            }
+                            oppositeY = if (hit == 0 || hit == 1) {
+                                frame.top + frame.height
+                            } else {
+                                frame.top
+                            }
+                        } else if (inside) {
+                            mode = 1
+                        } else {
+                            mode = 0
+                        }
+                    },
+                    onDrag = { change, _ ->
+                        if (mode != 0 && size.width > 0 && size.height > 0) {
+                            change.consume()
+                            val nx = change.position.x / size.width
+                            val ny = change.position.y / size.height
+                            if (mode == 1) {
+                                val dx = (change.position.x - startPt.x) / size.width
+                                val dy = (change.position.y - startPt.y) / size.height
+                                val halfW = baseFrame.width / 2f
+                                val halfH = baseFrame.height / 2f
+                                val newCx = (baseCenterX + dx).coerceIn(halfW, 1f - halfW)
+                                val newCy = (baseCenterY + dy).coerceIn(halfH, 1f - halfH)
+                                onChangeNow(baseScale, newCx, newCy)
+                            } else {
+                                val normAspect = (maxFrame.width / maxFrame.height)
+                                    .coerceAtLeast(0.01f)
+                                val signX = if (cornerIndex == 0 || cornerIndex == 2) -1f else 1f
+                                val signY = if (cornerIndex == 0 || cornerIndex == 1) -1f else 1f
+                                val vx = nx - oppositeX
+                                val vy = ny - oppositeY
+                                val denominator = 1f + 1f / (normAspect * normAspect)
+                                val rawWidth = (vx * signX + vy * signY / normAspect) / denominator
+                                val boundX = if (signX > 0f) 1f - oppositeX else oppositeX
+                                val boundY = if (signY > 0f) 1f - oppositeY else oppositeY
+                                val minWidth = maxFrame.width * 0.25f
+                                val maxWidth = minOf(
+                                    maxFrame.width,
+                                    boundX,
+                                    boundY * normAspect,
+                                ).coerceAtLeast(minWidth)
+                                val width = rawWidth.coerceIn(minWidth, maxWidth)
+                                val height = width / normAspect
+                                val newScale = (width / maxFrame.width).coerceIn(0.25f, 1f)
+                                val newCx = (oppositeX + signX * width / 2f)
+                                    .coerceIn(width / 2f, 1f - width / 2f)
+                                val newCy = (oppositeY + signY * height / 2f)
+                                    .coerceIn(height / 2f, 1f - height / 2f)
+                                onChangeNow(newScale, newCx, newCy)
+                            }
+                        }
+                    },
+                    onDragEnd = { mode = 0 },
+                    onDragCancel = { mode = 0 },
+                )
+            },
+    ) {
+        val frame = cropFrameFor(videoAspect, cropAspect, cropScale, cropCenterX, cropCenterY)
+        val left = size.width * frame.left
+        val top = size.height * frame.top
+        val right = size.width * (frame.left + frame.width)
+        val bottom = size.height * (frame.top + frame.height)
         val dim = Color.Black.copy(alpha = 0.55f)
 
         if (left > 0f) drawRect(dim, topLeft = Offset.Zero, size = Size(left, size.height))
         if (right < size.width) {
             drawRect(dim, topLeft = Offset(right, 0f), size = Size(size.width - right, size.height))
         }
-        if (top > 0f) drawRect(dim, topLeft = Offset(left, 0f), size = Size(cropWidth, top))
+        if (top > 0f) drawRect(dim, topLeft = Offset(left, 0f), size = Size(right - left, top))
         if (bottom < size.height) {
-            drawRect(dim, topLeft = Offset(left, bottom), size = Size(cropWidth, size.height - bottom))
+            drawRect(dim, topLeft = Offset(left, bottom), size = Size(right - left, size.height - bottom))
         }
-        val stroke = 2.dp.toPx()
+
+        val stroke = 1.5.dp.toPx()
         drawRect(
             color = accent,
             topLeft = Offset(left + stroke / 2f, top + stroke / 2f),
             size = Size(
-                (cropWidth - stroke).coerceAtLeast(0f),
-                (cropHeight - stroke).coerceAtLeast(0f),
+                (right - left - stroke).coerceAtLeast(0f),
+                (bottom - top - stroke).coerceAtLeast(0f),
             ),
             style = Stroke(width = stroke),
         )
+
+        val mark = 16.dp.toPx()
+        val markStroke = 2.5.dp.toPx()
+        fun cornerMark(x: Float, y: Float, horizontal: Float, vertical: Float) {
+            drawLine(
+                color = Color.White.copy(alpha = 0.85f),
+                start = Offset(x, y),
+                end = Offset(x + horizontal * mark, y),
+                strokeWidth = markStroke + 2.dp.toPx(),
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.85f),
+                start = Offset(x, y),
+                end = Offset(x, y + vertical * mark),
+                strokeWidth = markStroke + 2.dp.toPx(),
+            )
+            drawLine(
+                color = accent,
+                start = Offset(x, y),
+                end = Offset(x + horizontal * mark, y),
+                strokeWidth = markStroke,
+            )
+            drawLine(
+                color = accent,
+                start = Offset(x, y),
+                end = Offset(x, y + vertical * mark),
+                strokeWidth = markStroke,
+            )
+        }
+        cornerMark(left, top, 1f, 1f)
+        cornerMark(right, top, -1f, 1f)
+        cornerMark(left, bottom, 1f, -1f)
+        cornerMark(right, bottom, -1f, -1f)
     }
 }
 
@@ -298,7 +493,7 @@ fun RangeFilmstrip(
     var frames by remember(picked?.uri) { mutableStateOf<List<ImageBitmap>>(emptyList()) }
 
     LaunchedEffect(picked?.uri) {
-        frames = if (picked == null) emptyList() else generateFilmstrip(context, picked, 16)
+        frames = if (picked == null) emptyList() else generateFilmstrip(context, picked, 12)
     }
 
     val duration = durationMs.coerceAtLeast(1L)
@@ -319,8 +514,8 @@ fun RangeFilmstrip(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(72.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(64.dp)
+            .clip(RoundedCornerShape(13.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .onSizeChanged { widthPx = it.width.toFloat() }
             .pointerInput(durationMs, widthPx) {
@@ -489,11 +684,20 @@ private fun RangeHandle(
     ) {
         Box(
             modifier = Modifier
-                .width(10.dp)
+                .width(12.dp)
                 .height(44.dp)
-                .clip(RoundedCornerShape(5.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(Color.White),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(18.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
     }
 }
 

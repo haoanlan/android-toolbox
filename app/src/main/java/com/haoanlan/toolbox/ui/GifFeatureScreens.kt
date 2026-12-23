@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -80,18 +81,6 @@ private val gifRatios = listOf(
 
 private fun even(value: Int): Int = (value / 2) * 2
 
-private fun croppedDims(meta: VideoMeta, ratio: Float?): Pair<Int, Int> {
-    val sourceWidth = meta.displayWidth
-    val sourceHeight = meta.displayHeight
-    if (ratio == null) return sourceWidth to sourceHeight
-    val sourceRatio = sourceWidth.toFloat() / sourceHeight
-    return if (sourceRatio > ratio) {
-        (sourceHeight * ratio).roundToInt() to sourceHeight
-    } else {
-        sourceWidth to (sourceWidth / ratio).roundToInt()
-    }
-}
-
 private fun ensureGifName(raw: String): String {
     val cleaned = raw.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
     val withExt = if (cleaned.endsWith(".gif", ignoreCase = true)) cleaned else "$cleaned.gif"
@@ -115,6 +104,9 @@ fun VideoToGifScreen(
     var videoView by remember { mutableStateOf<VideoView?>(null) }
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     var ratioKey by rememberSaveable { mutableStateOf("默认") }
+    var cropScale by rememberSaveable { mutableStateOf(1f) }
+    var cropCenterX by rememberSaveable { mutableStateOf(0.5f) }
+    var cropCenterY by rememberSaveable { mutableStateOf(0.5f) }
     var filename by rememberSaveable { mutableStateOf("") }
     var percent by rememberSaveable { mutableIntStateOf(50) }
     var fps by rememberSaveable { mutableIntStateOf(10) }
@@ -134,6 +126,9 @@ fun VideoToGifScreen(
             videoView = null
             tabIndex = 0
             ratioKey = "默认"
+            cropScale = 1f
+            cropCenterX = 0.5f
+            cropCenterY = 0.5f
             filename = ""
             percent = 50
             fps = 10
@@ -150,6 +145,9 @@ fun VideoToGifScreen(
             startMs = 0L
             endMs = info.durationMs
             positionMs = 0L
+            cropScale = 1f
+            cropCenterX = 0.5f
+            cropCenterY = 0.5f
             filename = MediaFiles.baseName(file.name)
         } catch (t: Throwable) {
             result = UiResult("读取视频失败：${t.describe()}", true)
@@ -178,7 +176,8 @@ fun VideoToGifScreen(
     val info = meta
     val ratio = gifRatios.firstOrNull { it.key == ratioKey }?.ratio
 
-    FeatureColumn(modifier = modifier) {
+    Column(modifier = modifier.fillMaxSize()) {
+        FeatureColumn(modifier = Modifier.weight(1f)) {
         Text(
             text = tool.summary,
             fontSize = 13.sp,
@@ -206,6 +205,14 @@ fun VideoToGifScreen(
                     },
                     aspectRatio = info.displayWidth.toFloat() / info.displayHeight.toFloat(),
                     cropRatio = ratio,
+                    cropScale = cropScale,
+                    cropCenterX = cropCenterX,
+                    cropCenterY = cropCenterY,
+                    onCropChange = { scale, centerX, centerY ->
+                        cropScale = scale
+                        cropCenterX = centerX
+                        cropCenterY = centerY
+                    },
                 )
             }
 
@@ -244,69 +251,51 @@ fun VideoToGifScreen(
                 )
             }
 
-            RangeFilmstrip(
-                picked = pickedFile,
-                durationMs = info.durationMs,
-                startMs = startMs,
-                endMs = endMs,
-                positionMs = positionMs,
-                onStartChange = { value ->
-                    startMs = value
-                    playing = false
-                    positionMs = value
-                    videoView?.seekTo(value.toInt())
-                },
-                onEndChange = { value ->
-                    endMs = value
-                    playing = false
-                    positionMs = value
-                    videoView?.seekTo(value.toInt())
-                },
-                onPositionChange = { value ->
-                    playing = false
-                    positionMs = value
-                    videoView?.seekTo(value.toInt())
-                },
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "开始 ${formatTime(startMs)}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = "时长 ${formatSeconds(endMs - startMs)} s",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = "结束 ${formatTime(endMs)}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            TabRow(
-                selectedTabIndex = tabIndex,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.primary,
-            ) {
-                Tab(
-                    selected = tabIndex == 0,
-                    onClick = { tabIndex = 0 },
-                    text = { Text("时长") },
-                )
-                Tab(
-                    selected = tabIndex == 1,
-                    onClick = { tabIndex = 1 },
-                    text = { Text("画面") },
-                )
-            }
-
             if (tabIndex == 0) {
+                RangeFilmstrip(
+                    picked = pickedFile,
+                    durationMs = info.durationMs,
+                    startMs = startMs,
+                    endMs = endMs,
+                    positionMs = positionMs,
+                    onStartChange = { value ->
+                        startMs = value
+                        playing = false
+                        positionMs = value
+                        videoView?.seekTo(value.toInt())
+                    },
+                    onEndChange = { value ->
+                        endMs = value
+                        playing = false
+                        positionMs = value
+                        videoView?.seekTo(value.toInt())
+                    },
+                    onPositionChange = { value ->
+                        playing = false
+                        positionMs = value
+                        videoView?.seekTo(value.toInt())
+                    },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "开始 ${formatTime(startMs)}",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "时长 ${formatSeconds(endMs - startMs)} s",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "结束 ${formatTime(endMs)}",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     text = "拖动胶片条可预览画面；两端白色把手调整开始 / 结束，中间高亮区域就是导出的 GIF。",
                     fontSize = 11.sp,
@@ -317,10 +306,17 @@ fun VideoToGifScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     AspectRatioRow(
                         selectedKey = ratioKey,
-                        onSelect = { ratioKey = it },
+                        onSelect = { newKey ->
+                            if (newKey != ratioKey) {
+                                ratioKey = newKey
+                                cropScale = 1f
+                                cropCenterX = 0.5f
+                                cropCenterY = 0.5f
+                            }
+                        },
                     )
                     Text(
-                        text = "按所选比例居中裁剪；默认保持原始画面。",
+                        text = "在预览画面里拖动裁剪框可移动，拖四角可缩放；默认保持原始画面。",
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -348,12 +344,53 @@ fun VideoToGifScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        }
+
+        TabRow(
+            selectedTabIndex = tabIndex,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Tab(
+                selected = tabIndex == 0,
+                onClick = { tabIndex = 0 },
+                text = { Text("时长") },
+            )
+            Tab(
+                selected = tabIndex == 1,
+                onClick = { tabIndex = 1 },
+                text = { Text("比例") },
+            )
+        }
     }
 
     if (showSheet && picked != null && info != null) {
-        val (cropW, cropH) = croppedDims(info, ratio)
-        val outW = even((cropW * percent / 100f).roundToInt().coerceAtLeast(2)).coerceAtLeast(2)
-        val outH = even((cropH * percent / 100f).roundToInt().coerceAtLeast(2)).coerceAtLeast(2)
+        val cropFrame = ratio?.let {
+            cropFrameFor(
+                info.displayWidth.toFloat() / info.displayHeight.toFloat(),
+                it,
+                cropScale,
+                cropCenterX,
+                cropCenterY,
+            )
+        }
+        val cropW = cropFrame?.let {
+            even((info.displayWidth * it.width).roundToInt()).coerceAtLeast(2)
+        }
+        val cropH = cropFrame?.let {
+            even((info.displayHeight * it.height).roundToInt()).coerceAtLeast(2)
+        }
+        val cropX = cropFrame?.let {
+            even((info.displayWidth * it.left).roundToInt())
+                .coerceIn(0, (info.displayWidth - (cropW ?: info.displayWidth)).coerceAtLeast(0))
+        }
+        val cropY = cropFrame?.let {
+            even((info.displayHeight * it.top).roundToInt())
+                .coerceIn(0, (info.displayHeight - (cropH ?: info.displayHeight)).coerceAtLeast(0))
+        }
+        val outW = even((((cropW ?: info.displayWidth) * percent / 100f).roundToInt()).coerceAtLeast(2)).coerceAtLeast(2)
+        val outH = even((((cropH ?: info.displayHeight) * percent / 100f).roundToInt()).coerceAtLeast(2)).coerceAtLeast(2)
         val durationSec = (endMs - startMs) / 1000.0
         val estimatedFrames = ceil(durationSec * fps).toInt().coerceAtLeast(1)
 
@@ -483,8 +520,10 @@ fun VideoToGifScreen(
                                             picked = file,
                                             startSec = startMs / 1000.0,
                                             durationSec = durationSec,
-                                            cropW = if (ratio == null) null else even(cropW),
-                                            cropH = if (ratio == null) null else even(cropH),
+                                            cropW = cropW,
+                                            cropH = cropH,
+                                            cropX = cropX,
+                                            cropY = cropY,
                                             outW = outW,
                                             outH = outH,
                                             fps = fps,
@@ -592,6 +631,8 @@ private suspend fun videoToGif(
     durationSec: Double,
     cropW: Int?,
     cropH: Int?,
+    cropX: Int?,
+    cropY: Int?,
     outW: Int,
     outH: Int,
     fps: Int,
@@ -603,7 +644,9 @@ private suspend fun videoToGif(
         MediaFiles.copyUriToFile(context, picked.uri, input)
         val output = File(work, "out.gif")
         val filters = buildList {
-            if (cropW != null && cropH != null) add("crop=$cropW:$cropH")
+            if (cropW != null && cropH != null) {
+                add("crop=$cropW:$cropH:${cropX ?: 0}:${cropY ?: 0}")
+            }
             add("fps=$fps")
             add("scale=$outW:$outH:flags=lanczos")
         }
