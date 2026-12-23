@@ -11,7 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -150,21 +152,35 @@ private fun VideoPreviewPlayer(
 }
 
 @Composable
+fun VideoPreviewBox(
+    aspectRatio: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val safeAspect = aspectRatio.takeIf { it.isFinite() && it > 0f } ?: (16f / 9f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(safeAspect)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+@Composable
 fun VideoPlayerBox(
     uri: Uri,
     playing: Boolean,
     onVideoView: (VideoView?) -> Unit,
     onDuration: (Long) -> Unit,
     onCompleted: () -> Unit,
+    aspectRatio: Float,
+    cropRatio: Float? = null,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(androidx.compose.ui.graphics.Color.Black),
-    ) {
+    VideoPreviewBox(aspectRatio = aspectRatio, modifier = modifier) {
         VideoPreviewPlayer(
             uri = uri,
             playing = playing,
@@ -172,6 +188,55 @@ fun VideoPlayerBox(
             onDuration = onDuration,
             onCompleted = onCompleted,
             modifier = Modifier.fillMaxSize(),
+        )
+        if (cropRatio != null) {
+            CropOverlay(videoAspect = aspectRatio, cropAspect = cropRatio)
+        }
+    }
+}
+
+@Composable
+private fun CropOverlay(
+    videoAspect: Float,
+    cropAspect: Float,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.fillMaxSize()) {
+        val target = cropAspect.coerceAtLeast(0.05f)
+        val fractionWidth: Float
+        val fractionHeight: Float
+        if (videoAspect > target) {
+            fractionWidth = target / videoAspect
+            fractionHeight = 1f
+        } else {
+            fractionWidth = 1f
+            fractionHeight = videoAspect / target
+        }
+        val cropWidth = size.width * fractionWidth
+        val cropHeight = size.height * fractionHeight
+        val left = (size.width - cropWidth) / 2f
+        val top = (size.height - cropHeight) / 2f
+        val right = left + cropWidth
+        val bottom = top + cropHeight
+        val dim = Color.Black.copy(alpha = 0.55f)
+
+        if (left > 0f) drawRect(dim, topLeft = Offset.Zero, size = Size(left, size.height))
+        if (right < size.width) {
+            drawRect(dim, topLeft = Offset(right, 0f), size = Size(size.width - right, size.height))
+        }
+        if (top > 0f) drawRect(dim, topLeft = Offset(left, 0f), size = Size(cropWidth, top))
+        if (bottom < size.height) {
+            drawRect(dim, topLeft = Offset(left, bottom), size = Size(cropWidth, size.height - bottom))
+        }
+        val stroke = 2.dp.toPx()
+        drawRect(
+            color = accent,
+            topLeft = Offset(left + stroke / 2f, top + stroke / 2f),
+            size = Size(
+                (cropWidth - stroke).coerceAtLeast(0f),
+                (cropHeight - stroke).coerceAtLeast(0f),
+            ),
+            style = Stroke(width = stroke),
         )
     }
 }
@@ -223,8 +288,10 @@ fun RangeFilmstrip(
     durationMs: Long,
     startMs: Long,
     endMs: Long,
+    positionMs: Long,
     onStartChange: (Long) -> Unit,
     onEndChange: (Long) -> Unit,
+    onPositionChange: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -237,21 +304,23 @@ fun RangeFilmstrip(
     val duration = durationMs.coerceAtLeast(1L)
     val startFraction = startMs.toFloat().div(duration).coerceIn(0f, 1f)
     val endFraction = endMs.toFloat().div(duration).coerceIn(0f, 1f)
+    val positionFraction = positionMs.toFloat().div(duration).coerceIn(0f, 1f)
     val accent = MaterialTheme.colorScheme.primary
     var widthPx by remember { mutableStateOf(0f) }
-    val handleWidthPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val handleWidthPx = with(LocalDensity.current) { 28.dp.toPx() }
 
     val startNow by rememberUpdatedState(startMs)
     val endNow by rememberUpdatedState(endMs)
     val durationNow by rememberUpdatedState(duration)
     val onStartNow by rememberUpdatedState(onStartChange)
     val onEndNow by rememberUpdatedState(onEndChange)
+    val onPositionNow by rememberUpdatedState(onPositionChange)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(72.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .onSizeChanged { widthPx = it.width.toFloat() }
             .pointerInput(durationMs, widthPx) {
@@ -267,34 +336,51 @@ fun RangeFilmstrip(
                             val endX = endNow.toFloat() / dur * widthPx
                             val startDistance = abs(position.x - startX)
                             val endDistance = abs(position.x - endX)
-                            val threshold = 32.dp.toPx()
+                            val threshold = 30.dp.toPx()
+                            val nearest = minOf(startDistance, endDistance)
                             activeHandle = when {
-                                minOf(startDistance, endDistance) > threshold -> 0
-                                startDistance <= endDistance -> 1
-                                else -> 2
+                                nearest <= threshold && startDistance <= endDistance -> 1
+                                nearest <= threshold -> 2
+                                else -> 3
                             }
-                            if (activeHandle != 0) {
+                            if (activeHandle == 1 || activeHandle == 2) {
                                 baseStart = startNow
                                 baseEnd = endNow
                                 dragPx = 0f
+                            } else {
+                                val picked = (position.x / widthPx).coerceIn(0f, 1f)
+                                onPositionNow(
+                                    (picked * dur).roundToLong().coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
+                                )
                             }
                         }
                     },
                     onDrag = { change, drag ->
                         if (activeHandle != 0 && widthPx > 0f) {
                             change.consume()
-                            dragPx += drag.x
                             val dur = durationNow.coerceAtLeast(1L)
-                            val deltaMs = (dragPx / widthPx * dur).roundToLong()
-                            val minGap = 100L.coerceAtMost(dur)
-                            if (activeHandle == 1) {
-                                val value = (baseStart + deltaMs)
-                                    .coerceIn(0L, (baseEnd - minGap).coerceAtLeast(0L))
-                                onStartNow(value)
-                            } else {
-                                val value = (baseEnd + deltaMs)
-                                    .coerceIn((baseStart + minGap).coerceAtMost(dur), dur)
-                                onEndNow(value)
+                            when (activeHandle) {
+                                1, 2 -> {
+                                    dragPx += drag.x
+                                    val deltaMs = (dragPx / widthPx * dur).roundToLong()
+                                    val minGap = 100L.coerceAtMost(dur)
+                                    if (activeHandle == 1) {
+                                        val value = (baseStart + deltaMs)
+                                            .coerceIn(0L, (baseEnd - minGap).coerceAtLeast(0L))
+                                        onStartNow(value)
+                                    } else {
+                                        val value = (baseEnd + deltaMs)
+                                            .coerceIn((baseStart + minGap).coerceAtMost(dur), dur)
+                                        onEndNow(value)
+                                    }
+                                }
+                                else -> {
+                                    val picked = (change.position.x / widthPx).coerceIn(0f, 1f)
+                                    onPositionNow(
+                                        (picked * dur).roundToLong()
+                                            .coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
+                                    )
+                                }
                             }
                         }
                     },
@@ -354,17 +440,38 @@ fun RangeFilmstrip(
                     style = Stroke(width = stroke),
                 )
             }
+            val playheadX = size.width * positionFraction
+            drawLine(
+                color = Color.Black.copy(alpha = 0.35f),
+                start = Offset(playheadX, 0f),
+                end = Offset(playheadX, size.height),
+                strokeWidth = 4.dp.toPx(),
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(playheadX, 0f),
+                end = Offset(playheadX, size.height),
+                strokeWidth = 2.dp.toPx(),
+            )
+            drawCircle(
+                color = Color.White,
+                radius = 5.dp.toPx(),
+                center = Offset(playheadX, 8.dp.toPx()),
+            )
+            drawCircle(
+                color = accent,
+                radius = 2.dp.toPx(),
+                center = Offset(playheadX, 8.dp.toPx()),
+            )
         }
 
         val maxHandleX = (widthPx - handleWidthPx).coerceAtLeast(0f)
         val startHandleX = (startFraction * widthPx - handleWidthPx / 2f).coerceIn(0f, maxHandleX)
         val endHandleX = (endFraction * widthPx - handleWidthPx / 2f).coerceIn(0f, maxHandleX)
         RangeHandle(
-            accent = accent,
             modifier = Modifier.offset { IntOffset(startHandleX.roundToInt(), 0) },
         )
         RangeHandle(
-            accent = accent,
             modifier = Modifier.offset { IntOffset(endHandleX.roundToInt(), 0) },
         )
     }
@@ -372,31 +479,21 @@ fun RangeFilmstrip(
 
 @Composable
 private fun RangeHandle(
-    accent: Color,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
-            .width(24.dp)
+            .width(28.dp)
             .fillMaxHeight(),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .width(18.dp)
+                .width(10.dp)
                 .height(44.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(Color.White.copy(alpha = 0.94f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(22.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(accent),
-            )
-        }
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color.White),
+        )
     }
 }
 

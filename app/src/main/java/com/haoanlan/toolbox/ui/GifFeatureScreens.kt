@@ -160,7 +160,15 @@ fun VideoToGifScreen(
         while (playing) {
             videoView?.let { view ->
                 if (view.isPlaying) {
-                    positionMs = view.currentPosition.toLong()
+                    val pos = view.currentPosition.toLong()
+                    if (pos >= endMs) {
+                        view.pause()
+                        view.seekTo(endMs.toInt())
+                        positionMs = endMs
+                        playing = false
+                    } else {
+                        positionMs = pos
+                    }
                 }
             }
             delay(50)
@@ -194,8 +202,10 @@ fun VideoToGifScreen(
                     onDuration = { videoView?.seekTo(positionMs.toInt()) },
                     onCompleted = {
                         playing = false
-                        positionMs = info.durationMs
+                        positionMs = endMs
                     },
+                    aspectRatio = info.displayWidth.toFloat() / info.displayHeight.toFloat(),
+                    cropRatio = ratio,
                 )
             }
 
@@ -203,7 +213,16 @@ fun VideoToGifScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { playing = !playing }) {
+                IconButton(onClick = {
+                    if (playing) {
+                        playing = false
+                    } else {
+                        val target = if (positionMs < startMs || positionMs >= endMs) startMs else positionMs
+                        positionMs = target
+                        videoView?.seekTo(target.toInt())
+                        playing = true
+                    }
+                }) {
                     Image(
                         painter = painterResource(
                             if (playing) {
@@ -225,22 +244,12 @@ fun VideoToGifScreen(
                 )
             }
 
-            Slider(
-                value = positionMs.toFloat().coerceIn(0f, info.durationMs.toFloat()),
-                onValueChange = { value ->
-                    playing = false
-                    val target = value.toLong().coerceIn(0L, (info.durationMs - 1).coerceAtLeast(0L))
-                    positionMs = target
-                    videoView?.seekTo(target.toInt())
-                },
-                valueRange = 0f..info.durationMs.coerceAtLeast(1L).toFloat(),
-                modifier = Modifier.fillMaxWidth(),
-            )
             RangeFilmstrip(
                 picked = pickedFile,
                 durationMs = info.durationMs,
                 startMs = startMs,
                 endMs = endMs,
+                positionMs = positionMs,
                 onStartChange = { value ->
                     startMs = value
                     playing = false
@@ -249,6 +258,11 @@ fun VideoToGifScreen(
                 },
                 onEndChange = { value ->
                     endMs = value
+                    playing = false
+                    positionMs = value
+                    videoView?.seekTo(value.toInt())
+                },
+                onPositionChange = { value ->
                     playing = false
                     positionMs = value
                     videoView?.seekTo(value.toInt())
@@ -294,7 +308,7 @@ fun VideoToGifScreen(
 
             if (tabIndex == 0) {
                 Text(
-                    text = "拖动胶片条两端的把手调整开始 / 结束；中间高亮区域就是导出的 GIF。",
+                    text = "拖动胶片条可预览画面；两端白色把手调整开始 / 结束，中间高亮区域就是导出的 GIF。",
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

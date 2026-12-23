@@ -248,29 +248,25 @@ fun ExportFramesScreen(
 
             val videoMeta = meta
             if (picked != null && videoMeta != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color.Black),
-                contentAlignment = Alignment.Center,
-            ) {
-                val frame = preview
-                if (frame != null) {
-                    Image(
-                        bitmap = frame,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-                if (frame == null && previewLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(26.dp),
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                    )
+                VideoPreviewBox(
+                    aspectRatio = videoMeta.displayWidth.toFloat() / videoMeta.displayHeight.toFloat(),
+                ) {
+                    val frame = preview
+                    if (frame != null) {
+                        Image(
+                            bitmap = frame,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                    if (frame == null && previewLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(26.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                        )
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
