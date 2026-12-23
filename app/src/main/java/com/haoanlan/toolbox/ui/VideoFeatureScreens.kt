@@ -268,7 +268,6 @@ fun ExportFramesScreen(
                         )
                     }
                 }
-            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = formatTime(positionMs),
