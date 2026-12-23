@@ -42,13 +42,6 @@ val videoTools = listOf(
         iconRes = TablerOutline.drawable.tabler_ic_photo_outline,
         accent = AccentMint,
     ),
-    Tool(
-        id = "frame_interp",
-        title = "视频补帧",
-        summary = "30 帧补到 60 帧，保持时长与音轨",
-        iconRes = TablerOutline.drawable.tabler_ic_refresh_outline,
-        accent = AccentViolet,
-    ),
 )
 
 val gifTools = listOf(
