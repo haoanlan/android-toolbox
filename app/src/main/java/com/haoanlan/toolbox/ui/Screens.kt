@@ -46,7 +46,7 @@ fun VideoToolsScreen(onOpen: (Tool) -> Unit) {
         item {
             PageHeader(
                 title = "视频工具",
-                subtitle = "抖音下载、提取音轨、导出画面帧",
+                subtitle = "抖音下载、提取音轨、导出画面帧、视频补帧",
             )
         }
         item {
@@ -68,6 +68,14 @@ fun VideoToolsScreen(onOpen: (Tool) -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+        item {
+            MediumToolCard(
+                tool = videoTools[3],
+                onClick = { onOpen(videoTools[3]) },
+                modifier = Modifier.fillMaxWidth(),
+                emphasized = true,
+            )
         }
     }
 }

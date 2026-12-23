@@ -351,6 +351,7 @@ private fun ToolDetailScreen(
             "douyin" -> DouyinDownloadScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "extract_audio" -> ExtractAudioScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "export_frames" -> ExportFramesScreen(tool, Modifier.weight(1f).fillMaxWidth())
+            "frame_interp" -> FrameInterpolationScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "video_to_gif" -> VideoToGifScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "gif_to_video" -> GifToVideoScreen(tool, Modifier.weight(1f).fillMaxWidth())
             else -> Box(
