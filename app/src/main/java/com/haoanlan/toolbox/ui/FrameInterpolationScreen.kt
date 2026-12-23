@@ -92,7 +92,7 @@ fun FrameInterpolationScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     val p = progress
                     Text(
-                        text = if (p == null) "准备补帧…" else "补帧中 ${(p.fraction * 100).coerceIn(0, 100).toInt()}%",
+                        text = if (p == null) "准备补帧…" else "补帧中 ${(p.fraction * 100f).coerceIn(0f, 100f).toInt()}%",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
