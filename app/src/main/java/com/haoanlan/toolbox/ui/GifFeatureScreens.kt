@@ -32,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -224,23 +223,6 @@ fun VideoToGifScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.weight(1f))
-                TextButton(
-                    onClick = {
-                        startMs = positionMs
-                        if (endMs <= startMs) endMs = info.durationMs
-                    },
-                ) {
-                    Text("设为开始")
-                }
-                TextButton(
-                    onClick = {
-                        endMs = positionMs
-                        if (endMs <= startMs) startMs = 0L
-                    },
-                ) {
-                    Text("设为结束")
-                }
             }
 
             Slider(
@@ -254,7 +236,24 @@ fun VideoToGifScreen(
                 valueRange = 0f..info.durationMs.coerceAtLeast(1L).toFloat(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Filmstrip(picked = picked)
+            RangeFilmstrip(
+                picked = pickedFile,
+                durationMs = info.durationMs,
+                startMs = startMs,
+                endMs = endMs,
+                onStartChange = { value ->
+                    startMs = value
+                    playing = false
+                    positionMs = value
+                    videoView?.seekTo(value.toInt())
+                },
+                onEndChange = { value ->
+                    endMs = value
+                    playing = false
+                    positionMs = value
+                    videoView?.seekTo(value.toInt())
+                },
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -295,7 +294,7 @@ fun VideoToGifScreen(
 
             if (tabIndex == 0) {
                 Text(
-                    text = "拖动进度条定位画面，再用上面的按钮设为开始 / 结束。",
+                    text = "拖动胶片条两端的把手调整开始 / 结束；中间高亮区域就是导出的 GIF。",
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
