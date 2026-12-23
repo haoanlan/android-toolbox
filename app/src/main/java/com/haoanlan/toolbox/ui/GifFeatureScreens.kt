@@ -5,6 +5,12 @@ import android.os.Environment
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -17,14 +23,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +58,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.outline.R as TablerOutline
@@ -85,6 +93,62 @@ private fun ensureGifName(raw: String): String {
     val cleaned = raw.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
     val withExt = if (cleaned.endsWith(".gif", ignoreCase = true)) cleaned else "$cleaned.gif"
     return withExt.ifBlank { "toolbox.gif" }
+}
+
+@Composable
+private fun VideoPickerCard(
+    picked: MediaFiles.PickedFile?,
+    onPick: () -> Unit,
+) {
+    AnimatedContent(
+        targetState = picked != null,
+        transitionSpec = {
+            fadeIn(tween(220)) togetherWith fadeOut(tween(140))
+        },
+        label = "videoPickerShrink",
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(tween(280)),
+    ) { hasVideo ->
+        if (!hasVideo) {
+            PickFileCard(
+                title = "选择视频文件",
+                subtitle = "MP4 / MOV / MKV 等",
+                fileName = null,
+                onClick = onPick,
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = picked?.name.orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(10.dp))
+                Surface(
+                    onClick = onPick,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Text(
+                        text = "换视频",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -155,17 +219,32 @@ fun VideoToGifScreen(
     }
 
     LaunchedEffect(playing) {
+        var awaitingStart = true
         while (playing) {
             videoView?.let { view ->
                 if (view.isPlaying) {
                     val pos = view.currentPosition.toLong()
-                    if (pos >= endMs) {
-                        view.pause()
-                        view.seekTo(endMs.toInt())
-                        positionMs = endMs
-                        playing = false
-                    } else {
-                        positionMs = pos
+                    when {
+                        awaitingStart -> {
+                            if (pos in startMs..endMs && pos < endMs && pos <= startMs + 350L) {
+                                awaitingStart = false
+                                positionMs = pos
+                            } else {
+                                positionMs = startMs
+                                view.seekTo(startMs.toInt())
+                            }
+                        }
+                        pos >= endMs -> {
+                            view.pause()
+                            view.seekTo(endMs.toInt())
+                            positionMs = endMs
+                            playing = false
+                        }
+                        pos < startMs -> {
+                            positionMs = startMs
+                            view.seekTo(startMs.toInt())
+                        }
+                        else -> positionMs = pos
                     }
                 }
             }
@@ -176,19 +255,16 @@ fun VideoToGifScreen(
     val info = meta
     val ratio = gifRatios.firstOrNull { it.key == ratioKey }?.ratio
 
-    Column(modifier = modifier.fillMaxSize()) {
-        FeatureColumn(modifier = Modifier.weight(1f)) {
+    FeatureColumn(modifier = modifier) {
         Text(
             text = tool.summary,
             fontSize = 13.sp,
             lineHeight = 19.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        PickFileCard(
-            title = if (picked == null) "选择视频文件" else "重新选择视频",
-            subtitle = "MP4 / MOV / MKV 等",
-            fileName = picked?.name,
-            onClick = { picker.launch(arrayOf("video/*")) },
+        VideoPickerCard(
+            picked = picked,
+            onPick = { picker.launch(arrayOf("video/*")) },
         )
 
         val pickedFile = picked
@@ -220,34 +296,63 @@ fun VideoToGifScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = {
-                    if (playing) {
-                        playing = false
-                    } else {
-                        val target = if (positionMs < startMs || positionMs >= endMs) startMs else positionMs
-                        positionMs = target
-                        videoView?.seekTo(target.toInt())
-                        playing = true
+                Surface(
+                    onClick = {
+                        if (playing) {
+                            playing = false
+                        } else {
+                            playing = false
+                            positionMs = startMs
+                            videoView?.seekTo(startMs.toInt())
+                            playing = true
+                        }
+                    },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(
+                                if (playing) {
+                                    TablerOutline.drawable.tabler_ic_player_pause_outline
+                                } else {
+                                    TablerOutline.drawable.tabler_ic_player_play_outline
+                                },
+                            ),
+                            contentDescription = if (playing) "暂停" else "播放",
+                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
-                }) {
-                    Image(
-                        painter = painterResource(
-                            if (playing) {
-                                TablerOutline.drawable.tabler_ic_player_pause_outline
-                            } else {
-                                TablerOutline.drawable.tabler_ic_player_play_outline
-                            },
-                        ),
-                        contentDescription = if (playing) "暂停" else "播放",
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
-                        modifier = Modifier.size(24.dp),
-                    )
                 }
+                Spacer(Modifier.width(10.dp))
                 Text(
                     text = formatTime(positionMs),
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            TabRow(
+                selectedTabIndex = tabIndex,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) {
+                Tab(
+                    selected = tabIndex == 0,
+                    onClick = { tabIndex = 0 },
+                    text = { Text("时长") },
+                )
+                Tab(
+                    selected = tabIndex == 1,
+                    onClick = { tabIndex = 1 },
+                    text = { Text("比例") },
                 )
             }
 
@@ -296,32 +401,18 @@ fun VideoToGifScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(
-                    text = "拖动胶片条可预览画面；两端白色把手调整开始 / 结束，中间高亮区域就是导出的 GIF。",
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AspectRatioRow(
-                        selectedKey = ratioKey,
-                        onSelect = { newKey ->
-                            if (newKey != ratioKey) {
-                                ratioKey = newKey
-                                cropScale = 1f
-                                cropCenterX = 0.5f
-                                cropCenterY = 0.5f
-                            }
-                        },
-                    )
-                    Text(
-                        text = "在预览画面里拖动裁剪框可移动，拖四角可缩放；默认保持原始画面。",
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                AspectRatioRow(
+                    selectedKey = ratioKey,
+                    onSelect = { newKey ->
+                        if (newKey != ratioKey) {
+                            ratioKey = newKey
+                            cropScale = 1f
+                            cropCenterX = 0.5f
+                            cropCenterY = 0.5f
+                        }
+                    },
+                )
             }
 
             if (endMs > startMs) {
@@ -342,25 +433,6 @@ fun VideoToGifScreen(
                 text = "正在读取视频信息…",
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        }
-
-        TabRow(
-            selectedTabIndex = tabIndex,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Tab(
-                selected = tabIndex == 0,
-                onClick = { tabIndex = 0 },
-                text = { Text("时长") },
-            )
-            Tab(
-                selected = tabIndex == 1,
-                onClick = { tabIndex = 1 },
-                text = { Text("比例") },
             )
         }
     }

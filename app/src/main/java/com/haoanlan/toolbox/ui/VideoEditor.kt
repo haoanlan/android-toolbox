@@ -499,7 +499,11 @@ fun RangeFilmstrip(
     val duration = durationMs.coerceAtLeast(1L)
     val startFraction = startMs.toFloat().div(duration).coerceIn(0f, 1f)
     val endFraction = endMs.toFloat().div(duration).coerceIn(0f, 1f)
-    val positionFraction = positionMs.toFloat().div(duration).coerceIn(0f, 1f)
+    val clampedPosition = positionMs.coerceIn(
+        minOf(startMs, endMs),
+        maxOf(startMs, endMs),
+    )
+    val positionFraction = clampedPosition.toFloat().div(duration).coerceIn(0f, 1f)
     val accent = MaterialTheme.colorScheme.primary
     var widthPx by remember { mutableStateOf(0f) }
     val handleWidthPx = with(LocalDensity.current) { 28.dp.toPx() }
@@ -533,19 +537,22 @@ fun RangeFilmstrip(
                             val endDistance = abs(position.x - endX)
                             val threshold = 30.dp.toPx()
                             val nearest = minOf(startDistance, endDistance)
+                            val insideSelection = position.x >= startX && position.x <= endX
                             activeHandle = when {
                                 nearest <= threshold && startDistance <= endDistance -> 1
                                 nearest <= threshold -> 2
-                                else -> 3
+                                insideSelection -> 3
+                                else -> 0
                             }
                             if (activeHandle == 1 || activeHandle == 2) {
                                 baseStart = startNow
                                 baseEnd = endNow
                                 dragPx = 0f
-                            } else {
-                                val picked = (position.x / widthPx).coerceIn(0f, 1f)
+                            } else if (activeHandle == 3) {
+                                val picked = position.x.coerceIn(startX, endX)
                                 onPositionNow(
-                                    (picked * dur).roundToLong().coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
+                                    ((picked / widthPx) * dur).roundToLong()
+                                        .coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
                                 )
                             }
                         }
@@ -570,9 +577,11 @@ fun RangeFilmstrip(
                                     }
                                 }
                                 else -> {
-                                    val picked = (change.position.x / widthPx).coerceIn(0f, 1f)
+                                    val startX = startNow.toFloat() / dur * widthPx
+                                    val endX = endNow.toFloat() / dur * widthPx
+                                    val picked = change.position.x.coerceIn(startX, endX)
                                     onPositionNow(
-                                        (picked * dur).roundToLong()
+                                        (picked / widthPx * dur).roundToLong()
                                             .coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
                                     )
                                 }
