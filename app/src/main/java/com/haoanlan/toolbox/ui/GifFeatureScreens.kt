@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -97,6 +98,8 @@ private fun ensureGifName(raw: String): String {
 fun VideoToGifScreen(
     tool: Tool,
     modifier: Modifier = Modifier,
+    replaceToken: Int = 0,
+    onPickedStateChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -142,6 +145,14 @@ fun VideoToGifScreen(
             showSheet = false
             result = null
         }
+    }
+
+    LaunchedEffect(replaceToken) {
+        if (replaceToken > 0) picker.launch(arrayOf("video/*"))
+    }
+
+    LaunchedEffect(picked != null) {
+        onPickedStateChange(picked != null)
     }
 
     LaunchedEffect(picked?.uri) {
@@ -209,7 +220,7 @@ fun VideoToGifScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 244.dp).coerceIn(140.dp, 340.dp)
+            val previewMaxHeight = (maxHeight - 244.dp).coerceAtLeast(140.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -277,14 +288,9 @@ fun VideoToGifScreen(
                 videoView?.seekTo(next.toInt())
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
             Surface(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .height(46.dp),
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -347,44 +353,38 @@ fun VideoToGifScreen(
                     )
                 }
             }
+
             Surface(
-                onClick = { picker.launch(arrayOf("video/*")) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.height(46.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "换视频",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                    GifTabButton(
+                        label = "时长",
+                        selected = tabIndex == 0,
+                        onClick = { tabIndex = 0 },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp),
+                    )
+                    GifTabButton(
+                        label = "比例",
+                        selected = tabIndex == 1,
+                        onClick = { tabIndex = 1 },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp),
                     )
                 }
-            }
-            }
-
-            TabRow(
-                selectedTabIndex = tabIndex,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.primary,
-            ) {
-                Tab(
-                    selected = tabIndex == 0,
-                    onClick = { tabIndex = 0 },
-                    text = { Text("时长") },
-                )
-                Tab(
-                    selected = tabIndex == 1,
-                    onClick = { tabIndex = 1 },
-                    text = { Text("比例") },
-                )
             }
 
             if (tabIndex == 0) {
@@ -435,30 +435,11 @@ fun VideoToGifScreen(
                 )
             }
         } else if (picked != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "正在读取视频信息…",
-                    modifier = Modifier.weight(1f),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Surface(
-                    onClick = { picker.launch(arrayOf("video/*")) },
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Text(
-                        text = "换视频",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+            Text(
+                text = "正在读取视频信息…",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
             }
         }
@@ -663,6 +644,41 @@ fun VideoToGifScreen(
         }
     }
     ResultDialog(result = result, onDismiss = { result = null })
+}
+
+@Composable
+private fun GifTabButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            Color.Transparent
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            )
+        }
+    }
 }
 
 @Composable

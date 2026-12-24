@@ -510,8 +510,10 @@ fun RangeFilmstrip(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(13.dp),
+            )
             .pointerInput(durationMs) {
                 val widthPx = size.width.toFloat()
                 val edgeSnapPx = 18.dp.toPx()
@@ -596,10 +598,15 @@ fun RangeFilmstrip(
         val widthPx = constraints.maxWidth.toFloat()
         val handleOuterPx = with(LocalDensity.current) { 28.dp.toPx() }
         val pillHalfPx = with(LocalDensity.current) { 6.dp.toPx() }
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(13.dp)),
         ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
             if (frames.isEmpty()) {
                 Box(Modifier.fillMaxSize())
             } else {
@@ -670,6 +677,7 @@ fun RangeFilmstrip(
                 radius = 2.dp.toPx(),
                 center = Offset(playheadX, 8.dp.toPx()),
             )
+        }
         }
 
         val maxPillCenter = (widthPx - pillHalfPx).coerceAtLeast(pillHalfPx)
