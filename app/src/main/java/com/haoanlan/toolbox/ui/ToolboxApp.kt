@@ -386,6 +386,14 @@ private fun ToolDetailScreen(
                 tool = tool,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
+            "compress_gif" -> CompressGifScreen(
+                tool = tool,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            "split_gif" -> SplitGifScreen(
+                tool = tool,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
             "gif_to_video" -> GifToVideoScreen(tool, Modifier.weight(1f).fillMaxWidth())
             else -> Box(
                 modifier = Modifier

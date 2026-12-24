@@ -12,8 +12,8 @@ android {
         applicationId = "com.haoanlan.toolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
-        versionName = "0.15.0"
+        versionCode = 43
+        versionName = "0.15.1"
 
         ndk {
             abiFilters += "arm64-v8a"

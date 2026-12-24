@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.media.FFmpegRunner
+import com.haoanlan.toolbox.media.Gifsicle
 import com.haoanlan.toolbox.media.MediaFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -1251,6 +1252,294 @@ private suspend fun imagesToGif(
             displayName = name,
         )
         name
+    } finally {
+        work.deleteRecursively()
+    }
+}
+
+private data class GifCompressionLevel(
+    val key: String,
+    val label: String,
+    val lossy: Int,
+    val colors: Int? = null,
+)
+
+private val gifCompressionLevels = listOf(
+    GifCompressionLevel("light", "轻度", 20),
+    GifCompressionLevel("standard", "标准", 60),
+    GifCompressionLevel("strong", "强力", 120, 128),
+)
+
+private fun formatFileSize(bytes: Long): String {
+    if (bytes < 1024) return "${bytes} B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) return "%.0f KB".format(kb)
+    return "%.1f MB".format(kb / 1024.0)
+}
+
+@Composable
+fun CompressGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
+    var originalSize by remember { mutableStateOf(0L) }
+    var levelKey by rememberSaveable { mutableStateOf("standard") }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UiResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            picked = MediaFiles.fromUri(context, uri)
+            result = null
+        }
+    }
+
+    LaunchedEffect(picked?.uri) {
+        val file = picked ?: run {
+            originalSize = 0L
+            return@LaunchedEffect
+        }
+        originalSize = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openAssetFileDescriptor(file.uri, "r")?.use { it.length }
+            }.getOrNull() ?: 0L
+        }
+    }
+
+    FeatureColumn(modifier = modifier) {
+        PickFileCard(
+            title = "选择 GIF 文件",
+            subtitle = "",
+            fileName = picked?.let { file ->
+                if (originalSize > 0) "${file.name} · ${formatFileSize(originalSize)}" else file.name
+            },
+            onClick = { picker.launch(arrayOf("image/gif")) },
+        )
+
+        if (picked != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "压缩强度",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        gifCompressionLevels.forEach { option ->
+                            CompressionChip(
+                                label = option.label,
+                                selected = option.key == levelKey,
+                                onClick = { levelKey = option.key },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        PrimaryActionButton(
+            text = "压缩 GIF",
+            enabled = picked != null && !busy,
+            busy = busy,
+            onClick = {
+                val file = picked
+                if (file != null && !busy) {
+                    val option = gifCompressionLevels.firstOrNull { it.key == levelKey }
+                        ?: gifCompressionLevels[1]
+                    scope.launch {
+                        busy = true
+                        result = null
+                        try {
+                            val compressed = compressGif(context, file, option)
+                            val detail = "（${formatFileSize(compressed.before)} → ${formatFileSize(compressed.after)}）"
+                            result = UiResult("已保存到 相册/工具箱：${compressed.name}$detail", false)
+                        } catch (t: Throwable) {
+                            result = UiResult("压缩失败：${t.describe()}", true)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+        )
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+@Composable
+private fun CompressionChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            )
+        }
+    }
+}
+
+private data class GifCompressionResult(
+    val name: String,
+    val before: Long,
+    val after: Long,
+)
+
+private suspend fun compressGif(
+    context: Context,
+    picked: MediaFiles.PickedFile,
+    option: GifCompressionLevel,
+): GifCompressionResult = withContext(Dispatchers.IO) {
+    val work = MediaFiles.newWorkDir(context)
+    try {
+        val input = File(work, "input.gif")
+        MediaFiles.copyUriToFile(context, picked.uri, input)
+        val output = File(work, "out.gif")
+        val args = mutableListOf<String>()
+        args += "-O3"
+        args += "--lossy=${option.lossy}"
+        if (option.colors != null) {
+            args += "--colors"
+            args += option.colors.toString()
+        }
+        args += "--output"
+        args += output.absolutePath
+        args += input.absolutePath
+        Gifsicle.run(context, *args.toTypedArray()).getOrThrow()
+        if (!output.exists() || output.length() == 0L) error("没有生成压缩后的 GIF")
+        val name = "${MediaFiles.baseName(picked.name)}_压缩.gif"
+        MediaFiles.saveFile(
+            context = context,
+            source = output,
+            mime = "image/gif",
+            directory = Environment.DIRECTORY_PICTURES,
+            displayName = name,
+        )
+        GifCompressionResult(name = name, before = input.length(), after = output.length())
+    } finally {
+        work.deleteRecursively()
+    }
+}
+
+@Composable
+fun SplitGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UiResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            picked = MediaFiles.fromUri(context, uri)
+            result = null
+        }
+    }
+
+    FeatureColumn(modifier = modifier) {
+        PickFileCard(
+            title = "选择 GIF 文件",
+            subtitle = "",
+            fileName = picked?.name,
+            onClick = { picker.launch(arrayOf("image/gif")) },
+        )
+        PrimaryActionButton(
+            text = "分解为图片",
+            enabled = picked != null && !busy,
+            busy = busy,
+            onClick = {
+                val file = picked
+                if (file != null && !busy) {
+                    scope.launch {
+                        busy = true
+                        result = null
+                        try {
+                            val count = splitGif(context, file)
+                            result = UiResult("已导出 $count 张图片到 相册/工具箱", false)
+                        } catch (t: Throwable) {
+                            result = UiResult("分解失败：${t.describe()}", true)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+        )
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+private suspend fun splitGif(
+    context: Context,
+    picked: MediaFiles.PickedFile,
+): Int = withContext(Dispatchers.IO) {
+    val work = MediaFiles.newWorkDir(context)
+    try {
+        val input = File(work, "input.gif")
+        MediaFiles.copyUriToFile(context, picked.uri, input)
+        val pattern = File(work, "frame_%06d.png")
+        FFmpegRunner.run("-y -i ${input.absolutePath} -vsync 0 ${pattern.absolutePath}").getOrThrow()
+        val frames = work.listFiles { file ->
+            file.isFile && file.name.startsWith("frame_") && file.name.endsWith(".png")
+        }?.sortedBy { it.name } ?: emptyList()
+        if (frames.isEmpty()) error("没有解析到帧")
+        val base = MediaFiles.baseName(picked.name)
+        frames.forEachIndexed { index, frame ->
+            MediaFiles.saveFile(
+                context = context,
+                source = frame,
+                mime = "image/png",
+                directory = Environment.DIRECTORY_PICTURES,
+                displayName = "${base}_%03d.png".format(index + 1),
+            )
+        }
+        frames.size
     } finally {
         work.deleteRecursively()
     }
