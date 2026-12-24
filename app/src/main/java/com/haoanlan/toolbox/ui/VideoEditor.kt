@@ -471,7 +471,7 @@ fun ScrubFilmstrip(
             .height(64.dp)
             .background(
                 color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(16.dp),
             )
             .pointerInput(durationMs) {
                 awaitEachGesture {
@@ -497,7 +497,7 @@ fun ScrubFilmstrip(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(RoundedCornerShape(16.dp)),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -518,7 +518,7 @@ fun ScrubFilmstrip(
                     }
                 }
             }
-            Canvas(Modifier.matchParentSize()) {
+            Canvas(Modifier.matchParentSize().clip(RoundedCornerShape(16.dp))) {
                 val x = size.width * fraction.coerceIn(0f, 1f)
                 drawLine(
                     color = Color.Black.copy(alpha = 0.28f),
@@ -622,7 +622,7 @@ fun RangeFilmstrip(
             .fillMaxWidth()
             .height(64.dp)
             .pointerInput(durationMs) {
-                val insetPx = 14.dp.toPx()
+                val insetPx = 11.dp.toPx()
                 val contentWidthPx = (size.width.toFloat() - insetPx * 2f).coerceAtLeast(1f)
                 val edgeSnapPx = 18.dp.toPx()
                 var activeHandle = 0
@@ -704,20 +704,21 @@ fun RangeFilmstrip(
             },
     ) {
         val totalWidthPx = constraints.maxWidth.toFloat()
-        val gutterPx = with(LocalDensity.current) { 14.dp.toPx() }
-        val handleWidthPx = with(LocalDensity.current) { 12.dp.toPx() }
-        val gapPx = with(LocalDensity.current) { 2.dp.toPx() }
+        val gutterPx = with(LocalDensity.current) { 11.dp.toPx() }
+        val handlePx = with(LocalDensity.current) { 10.dp.toPx() }
+        val gapPx = with(LocalDensity.current) { 1.dp.toPx() }
         val contentWidthPx = (totalWidthPx - gutterPx * 2f).coerceAtLeast(1f)
 
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp),
+                .matchParentSize()
+                .padding(horizontal = 11.dp),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MiuixTheme.colorScheme.surfaceContainerHigh),
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
@@ -740,7 +741,11 @@ fun RangeFilmstrip(
                 }
             }
 
-            Canvas(Modifier.matchParentSize()) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(RoundedCornerShape(16.dp)),
+            ) {
                 val startX = size.width * startFraction
                 val endX = size.width * endFraction
                 val dim = Color.Black.copy(alpha = 0.55f)
@@ -756,6 +761,7 @@ fun RangeFilmstrip(
                 }
                 if (endX > startX) {
                     val stroke = 2.5.dp.toPx()
+                    val corner = (16.dp.toPx() - stroke / 2f).coerceAtLeast(0f)
                     drawRoundRect(
                         color = accent,
                         topLeft = Offset(startX + stroke / 2f, stroke / 2f),
@@ -763,7 +769,7 @@ fun RangeFilmstrip(
                             (endX - startX - stroke).coerceAtLeast(0f),
                             (size.height - stroke).coerceAtLeast(0f),
                         ),
-                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                        cornerRadius = CornerRadius(corner, corner),
                         style = Stroke(width = stroke),
                     )
                 }
@@ -795,7 +801,7 @@ fun RangeFilmstrip(
 
         val startEdgePx = gutterPx + startFraction.coerceIn(0f, 1f) * contentWidthPx
         val endEdgePx = gutterPx + endFraction.coerceIn(0f, 1f) * contentWidthPx
-        val startHandleX = startEdgePx - gapPx - handleWidthPx
+        val startHandleX = startEdgePx - gapPx - handlePx
         val endHandleX = endEdgePx + gapPx
         RangeHandle(
             modifier = Modifier.offset { IntOffset(startHandleX.roundToInt(), 0) },
@@ -810,23 +816,33 @@ fun RangeFilmstrip(
 private fun RangeHandle(
     modifier: Modifier = Modifier,
 ) {
+    val shape = RoundedCornerShape(5.dp)
     Box(
         modifier = modifier
-            .width(12.dp)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFFFF9F0A)),
+            .width(10.dp)
+            .fillMaxHeight(),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .width(2.dp)
-                .height(18.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(Color.White.copy(alpha = 0.92f)),
-        )
+                .width(10.dp)
+                .height(46.dp)
+                .shadow(2.dp, shape, clip = false)
+                .clip(shape)
+                .background(Color(0xFFFF9F0A)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(1.5.dp)
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(Color.White.copy(alpha = 0.92f)),
+            )
+        }
     }
 }
+
 
 internal suspend fun generateFilmstrip(
     context: Context,
