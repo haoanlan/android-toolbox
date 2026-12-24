@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
@@ -31,6 +32,16 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+
+@Composable
+fun MiuixDynamicBackgroundBrush(): Brush {
+    val colors = MiuixTheme.colorScheme
+    return Brush.verticalGradient(
+        0f to colors.tertiaryContainer.copy(alpha = 0.92f),
+        0.34f to colors.surface,
+        1f to colors.surface,
+    )
+}
 
 @Composable
 fun isDarkTheme(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f

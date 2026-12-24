@@ -31,7 +31,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
@@ -153,7 +152,7 @@ fun ToolboxHome(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .background(MiuixTheme.colorScheme.surface),
+                .background(MiuixDynamicBackgroundBrush()),
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -309,16 +308,9 @@ private fun SettingsContent(
         Triple("light", "浅色", "light"),
         Triple("dark", "深色", "dark"),
     )
-    val gradient = Brush.verticalGradient(
-        0f to colors.tertiaryContainer.copy(alpha = 0.95f),
-        0.34f to colors.surface,
-        1f to colors.surface,
-    )
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(gradient)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         state = listState,
         contentPadding = contentPadding,
@@ -347,7 +339,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix8",
+                    text = "v0.17.0-miuix9",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )

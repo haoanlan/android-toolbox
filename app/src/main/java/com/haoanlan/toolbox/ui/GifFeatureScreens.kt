@@ -577,17 +577,19 @@ fun VideoToGifScreen(
         val outH = even((((cropH ?: info.displayHeight) * percent / 100f).roundToInt()).coerceAtLeast(2)).coerceAtLeast(2)
         val durationSec = (endMs - startMs) / 1000.0
         val estimatedFrames = ceil(durationSec * fps).toInt().coerceAtLeast(1)
+        val estimatedBytes = (outW.toDouble() * outH.toDouble() * estimatedFrames * 0.24).toLong().coerceAtLeast(1024L)
 
         WindowBottomSheet(
             show = showSheet,
+            title = "导出 GIF",
             onDismissRequest = { if (!busy) showSheet = false },
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp)
-                    .padding(bottom = 26.dp),
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 2.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TextField(
@@ -598,6 +600,8 @@ fun VideoToGifScreen(
                     label = "文件名",
                     singleLine = true,
                     enabled = !busy,
+                    textStyle = MiuixTheme.textStyles.body1,
+                    insideMargin = androidx.compose.foundation.layout.DpSize(16.dp, 12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -655,11 +659,23 @@ fun VideoToGifScreen(
                     )
                 }
 
-                Text(
-                    text = "视频时长：${formatSeconds(endMs - startMs)} 秒，约 $estimatedFrames 帧",
-                    fontSize = 11.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExportStatTile(
+                        label = "视频时长",
+                        value = "${formatSeconds(endMs - startMs)} 秒",
+                        note = "约 $estimatedFrames 帧",
+                        modifier = Modifier.weight(1f),
+                    )
+                    ExportStatTile(
+                        label = "预计大小",
+                        value = formatEstimatedSize(estimatedBytes),
+                        note = "按当前参数估算",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
 
                 if (estimatedFrames > 300) {
                     Surface(
@@ -728,6 +744,47 @@ fun VideoToGifScreen(
         }
     }
     ResultDialog(result = result, onDismiss = { result = null })
+}
+
+private fun formatEstimatedSize(bytes: Long): String {
+    val kb = bytes / 1024.0
+    return if (kb >= 1024.0) "约 %.1f MB".format(kb / 1024.0) else "约 ${kb.roundToInt()} KB"
+}
+
+@Composable
+private fun ExportStatTile(
+    label: String,
+    value: String,
+    note: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = MiuixTheme.colorScheme.surfaceContainerHighest,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                text = value,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = note,
+                fontSize = 10.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
 }
 
 @Composable

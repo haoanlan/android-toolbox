@@ -470,7 +470,7 @@ fun ScrubFilmstrip(
             .height(64.dp)
             .background(
                 color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(8.dp),
             )
             .pointerInput(durationMs) {
                 awaitEachGesture {
@@ -496,11 +496,11 @@ fun ScrubFilmstrip(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .clip(RoundedCornerShape(16.dp)),
+                .clip(RoundedCornerShape(8.dp)),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 if (frames.isEmpty()) {
                     Box(Modifier.fillMaxSize())
@@ -510,9 +510,8 @@ fun ScrubFilmstrip(
                             bitmap = frame,
                             contentDescription = null,
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(4.dp)),
+                                .weight(1.001f)
+                                .fillMaxHeight(),
                             contentScale = ContentScale.Crop,
                         )
                     }
@@ -623,7 +622,7 @@ fun RangeFilmstrip(
             .height(64.dp)
             .background(
                 color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(8.dp),
             )
             .pointerInput(durationMs) {
                 val widthPx = size.width.toFloat()
@@ -711,11 +710,11 @@ fun RangeFilmstrip(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .clip(RoundedCornerShape(16.dp)),
+                .clip(RoundedCornerShape(8.dp)),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 if (frames.isEmpty()) {
                     Box(Modifier.fillMaxSize())
@@ -725,9 +724,8 @@ fun RangeFilmstrip(
                             bitmap = frame,
                             contentDescription = null,
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(4.dp)),
+                                .weight(1.001f)
+                                .fillMaxHeight(),
                             contentScale = ContentScale.Crop,
                         )
                     }
@@ -757,7 +755,7 @@ fun RangeFilmstrip(
                         (endX - startX - stroke).coerceAtLeast(0f),
                         (size.height - stroke).coerceAtLeast(0f),
                     ),
-                    cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
+                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
                     style = Stroke(width = stroke),
                 )
             }
@@ -802,7 +800,7 @@ fun RangeFilmstrip(
 private fun RangeHandle(
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(5.dp)
+    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
             .width(28.dp)
@@ -811,8 +809,8 @@ private fun RangeHandle(
     ) {
         Box(
             modifier = Modifier
-                .width(10.dp)
-                .height(46.dp)
+                .width(12.dp)
+                .fillMaxHeight()
                 .shadow(2.dp, shape, clip = false)
                 .clip(shape)
                 .background(Color(0xFFFF9F0A)),
@@ -820,8 +818,8 @@ private fun RangeHandle(
         ) {
             Box(
                 modifier = Modifier
-                    .width(1.5.dp)
-                    .height(14.dp)
+                    .width(2.dp)
+                    .height(18.dp)
                     .clip(RoundedCornerShape(1.dp))
                     .background(Color.White.copy(alpha = 0.92f)),
             )
