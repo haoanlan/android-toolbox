@@ -532,7 +532,7 @@ fun VideoToGifScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MiuixTheme.colorScheme.background)
+                    .background(MiuixTheme.colorScheme.surface)
                     .padding(horizontal = 20.dp)
                     .padding(top = 10.dp, bottom = 14.dp),
             ) {

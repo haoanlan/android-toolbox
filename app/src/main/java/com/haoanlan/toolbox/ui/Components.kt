@@ -61,7 +61,7 @@ fun PageHeader(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = title,
-            style = MiuixTheme.textStyles.title2,
+            style = MiuixTheme.textStyles.title1,
             color = MiuixTheme.colorScheme.onBackground,
         )
         Text(
@@ -123,7 +123,7 @@ fun FeaturedToolCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(24.dp)
     Surface(
         onClick = onClick,
         modifier = modifier
@@ -178,7 +178,7 @@ fun MediumToolCard(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     val accent = toolAccent(tool)
     val background = MiuixTheme.colorScheme.surfaceContainer
 
@@ -235,7 +235,7 @@ fun CompactToolCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     Surface(
         onClick = onClick,
         modifier = modifier.height(116.dp),

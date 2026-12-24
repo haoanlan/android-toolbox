@@ -14,8 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -36,8 +41,21 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun VideoToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp, bottomInset: Dp = 0.dp) {
+fun VideoToolsScreen(
+    onOpen: (Tool) -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
+    onCollapsedChange: (Boolean) -> Unit = {},
+) {
+    val listState = rememberLazyListState()
+    val collapsed by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 16
+        }
+    }
+    LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -72,9 +90,22 @@ fun VideoToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp, bottomInset: D
 }
 
 @Composable
-fun GifToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp, bottomInset: Dp = 0.dp) {
+fun GifToolsScreen(
+    onOpen: (Tool) -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
+    onCollapsedChange: (Boolean) -> Unit = {},
+) {
     val moreTools = gifTools.drop(2)
+    val listState = rememberLazyListState()
+    val collapsed by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 16
+        }
+    }
+    LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -129,8 +160,16 @@ fun SettingsScreen(
     onThemeModeChange: (String) -> Unit,
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
+    onCollapsedChange: (Boolean) -> Unit = {},
 ) {
     val uriHandler = LocalUriHandler.current
+    val listState = rememberLazyListState()
+    val collapsed by remember {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 16
+        }
+    }
+    LaunchedEffect(collapsed) { onCollapsedChange(collapsed) }
     val modes = listOf(
         "system" to "跟随系统",
         "light" to "浅色",
@@ -138,6 +177,7 @@ fun SettingsScreen(
     )
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -171,7 +211,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.17.0-miuix4")
+                        SettingRow(label = "版本", value = "0.17.0-miuix5")
                         HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                         Row(
                             modifier = Modifier
