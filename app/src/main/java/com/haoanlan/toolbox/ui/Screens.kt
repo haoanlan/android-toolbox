@@ -163,16 +163,15 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(title = "关于")
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = MiuixTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.17.0-miuix3")
+                        SettingRow(label = "版本", value = "0.17.0-miuix4")
                         HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                         Row(
                             modifier = Modifier

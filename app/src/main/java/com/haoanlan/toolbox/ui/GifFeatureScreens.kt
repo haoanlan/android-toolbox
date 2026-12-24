@@ -356,7 +356,6 @@ fun VideoToGifScreen(
                             .height(44.dp),
                         shape = RoundedCornerShape(18.dp),
                         color = MiuixTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
                     ) {
                         Row(
                             modifier = Modifier
@@ -393,7 +392,6 @@ fun VideoToGifScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 shape = RoundedCornerShape(18.dp),
                                 color = MiuixTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -779,7 +777,6 @@ private fun TimeAdjustCard(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
         color = MiuixTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1074,7 +1071,6 @@ fun ImagesToGifScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 color = MiuixTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1505,7 +1501,6 @@ fun CompressGifScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
                 color = MiuixTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

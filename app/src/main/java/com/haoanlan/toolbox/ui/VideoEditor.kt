@@ -208,7 +208,7 @@ fun VideoPreviewBox(
         }
         Box(
             modifier = boxModifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
             content = content,

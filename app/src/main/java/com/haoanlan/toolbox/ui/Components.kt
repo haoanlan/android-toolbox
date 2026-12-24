@@ -61,12 +61,12 @@ fun PageHeader(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = title,
-            style = MiuixTheme.textStyles.title1,
+            style = MiuixTheme.textStyles.title2,
             color = MiuixTheme.colorScheme.onBackground,
         )
         Text(
             text = subtitle,
-            style = MiuixTheme.textStyles.body2,
+            style = MiuixTheme.textStyles.footnote1,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
@@ -123,69 +123,50 @@ fun FeaturedToolCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(28.dp)
-    val accent = toolAccent(tool)
+    val shape = RoundedCornerShape(18.dp)
     Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(174.dp),
+            .height(148.dp),
         shape = shape,
         color = MiuixTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.22f)),
         shadowElevation = 0.dp,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(tool.iconRes),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(accent.copy(alpha = 0.07f)),
-                modifier = Modifier
-                    .size(190.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 42.dp, y = 36.dp),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ToolIconTile(tool = tool, size = 50.dp, corner = 16.dp, iconSize = 25.dp)
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            painter = painterResource(TablerOutline.drawable.tabler_ic_arrow_up_right_outline),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(accent),
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
+                ToolIconTile(tool = tool, size = 44.dp, corner = 14.dp, iconSize = 22.dp)
                 Spacer(Modifier.weight(1f))
-                Text(
-                    text = tool.title,
-                    style = MiuixTheme.textStyles.title2,
-                    color = MiuixTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = tool.summary,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                Image(
+                    painter = painterResource(TablerOutline.drawable.tabler_ic_chevron_right_outline),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.55f),
+                    ),
+                    modifier = Modifier.size(18.dp),
                 )
             }
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = tool.title,
+                style = MiuixTheme.textStyles.title4,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = tool.summary,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -197,26 +178,16 @@ fun MediumToolCard(
     modifier: Modifier = Modifier,
     emphasized: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
     val accent = toolAccent(tool)
-    val background = if (emphasized) {
-        MiuixTheme.colorScheme.surfaceContainer
-    } else {
-        MiuixTheme.colorScheme.surfaceContainer
-    }
-    val borderColor = if (emphasized) {
-        accent.copy(alpha = 0.22f)
-    } else {
-        MiuixTheme.colorScheme.dividerLine
-    }
+    val background = MiuixTheme.colorScheme.surfaceContainer
 
     Surface(
         onClick = onClick,
-        modifier = modifier.height(152.dp),
+        modifier = modifier.height(140.dp),
         shape = shape,
         color = background,
-        border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
@@ -228,7 +199,7 @@ fun MediumToolCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ToolIconTile(tool = tool, size = 42.dp, corner = 13.dp, iconSize = 21.dp)
+                ToolIconTile(tool = tool, size = 40.dp, corner = 12.dp, iconSize = 20.dp)
                 Spacer(Modifier.weight(1f))
                 Image(
                     painter = painterResource(TablerOutline.drawable.tabler_ic_chevron_right_outline),
@@ -240,15 +211,15 @@ fun MediumToolCard(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = tool.title,
-                    style = MiuixTheme.textStyles.title4,
+                    style = MiuixTheme.textStyles.headline1,
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = tool.summary,
-                    fontSize = 10.5.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -264,14 +235,13 @@ fun CompactToolCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(18.dp)
     Surface(
         onClick = onClick,
-        modifier = modifier.height(126.dp),
+        modifier = modifier.height(116.dp),
         shape = shape,
         color = MiuixTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier
@@ -283,7 +253,7 @@ fun CompactToolCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ToolIconTile(tool = tool, size = 38.dp, corner = 12.dp, iconSize = 19.dp)
+                ToolIconTile(tool = tool, size = 36.dp, corner = 11.dp, iconSize = 18.dp)
                 Spacer(Modifier.weight(1f))
                 Image(
                     painter = painterResource(TablerOutline.drawable.tabler_ic_chevron_right_outline),

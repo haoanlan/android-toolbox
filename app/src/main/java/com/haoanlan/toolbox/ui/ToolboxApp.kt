@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -70,7 +72,6 @@ import com.haoanlan.toolbox.ui.theme.ToolboxTheme
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
@@ -83,6 +84,7 @@ import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.ProgressiveBlur
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.basic.Surface
@@ -237,6 +239,7 @@ private fun ToolboxApp(
                     ToolboxBottomBar(
                         selectedIndex = tabIndex,
                         onSelect = { tabIndex = it },
+                        backdrop = backdrop,
                     )
                 }
             }
@@ -280,22 +283,6 @@ private fun ToolboxTopBar(
             title = "工具箱",
             color = Color.Transparent,
             titleColor = colors.onSurface,
-            navigationIcon = {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(TablerOutline.drawable.tabler_ic_tool_outline),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(colors.onPrimary),
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-            },
             actions = {
                 MiuixIconButton(onClick = onToggleTheme) {
                     Image(
@@ -320,20 +307,49 @@ private fun ToolboxTopBar(
 private fun ToolboxBottomBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
+    backdrop: LayerBackdrop,
 ) {
     val tabs = listOf(
         "视频" to TablerOutline.drawable.tabler_ic_video_outline,
         "GIF" to TablerOutline.drawable.tabler_ic_photo_video_outline,
         "设置" to TablerOutline.drawable.tabler_ic_settings_outline,
     )
-    FloatingNavigationBar {
-        tabs.forEachIndexed { index, (label, iconRes) ->
-            FloatingNavigationBarItem(
-                selected = selectedIndex == index,
-                onClick = { onSelect(index) },
-                icon = ImageVector.vectorResource(iconRes),
-                label = label,
-            )
+    val colors = MiuixTheme.colorScheme
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(bottom = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .shadow(10.dp, shape, clip = false)
+                .textureBlur(
+                    backdrop = backdrop,
+                    shape = shape,
+                    blurRadius = 25f,
+                    colors = BlurDefaults.blurColors(
+                        blendColors = listOf(
+                            BlendColorEntry(color = colors.surface.copy(alpha = 0.72f)),
+                        ),
+                    ),
+                )
+                .height(52.dp)
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { index, (label, iconRes) ->
+                FloatingNavigationBarItem(
+                    selected = selectedIndex == index,
+                    onClick = { onSelect(index) },
+                    icon = ImageVector.vectorResource(iconRes),
+                    label = label,
+                    modifier = Modifier.width(56.dp),
+                )
+            }
         }
     }
 }

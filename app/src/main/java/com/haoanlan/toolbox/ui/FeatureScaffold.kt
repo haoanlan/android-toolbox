@@ -76,9 +76,8 @@ fun PickFileCard(
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = colors.surfaceContainer,
-        border = BorderStroke(1.dp, colors.dividerLine),
         shadowElevation = 0.dp,
     ) {
         Row(

@@ -208,7 +208,6 @@ fun DouyinDownloadScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = MiuixTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
                 ) {
                     Row(
                         modifier = Modifier
@@ -444,9 +443,8 @@ private fun DouyinPreview(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MiuixTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
     ) {
         Column(
             modifier = Modifier
@@ -594,7 +592,7 @@ private fun DouyinPreview(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(210.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .background(Color.Black),
                     ) {
                         AndroidView(

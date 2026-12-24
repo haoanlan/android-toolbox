@@ -313,7 +313,6 @@ fun ExportFramesScreen(
                             .height(112.dp),
                         shape = RoundedCornerShape(18.dp),
                         color = MiuixTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
                     ) {
                         Column(
                             modifier = Modifier
