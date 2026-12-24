@@ -254,7 +254,7 @@ fun ExportFramesScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 204.dp).coerceAtLeast(120.dp)
+            val previewMaxHeight = (maxHeight - 216.dp).coerceAtLeast(120.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -306,7 +306,7 @@ fun ExportFramesScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(116.dp),
+                            .height(112.dp),
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
@@ -319,12 +319,12 @@ fun ExportFramesScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(36.dp),
+                                    .height(30.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = formatTimeMs(positionMs),
-                                    fontSize = 17.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -336,13 +336,13 @@ fun ExportFramesScreen(
                                 ) {
                                     Text(
                                         text = "共 ${formatTime(videoMeta.durationMs)}",
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(6.dp))
                             ScrubFilmstrip(
                                 frames = filmstripFrames,
                                 durationMs = videoMeta.durationMs,
@@ -361,7 +361,7 @@ fun ExportFramesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
+                            .height(64.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         ExportFormatOption(
@@ -463,13 +463,13 @@ private fun ExportFormatOption(
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
             )
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(22.dp)
                     .border(
                         width = 1.5.dp,
                         color = if (selected) {
@@ -484,7 +484,7 @@ private fun ExportFormatOption(
                 if (selected) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(11.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.onPrimaryContainer),
                     )

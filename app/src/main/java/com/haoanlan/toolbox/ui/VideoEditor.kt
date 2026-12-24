@@ -465,7 +465,7 @@ fun ScrubFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(64.dp)
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(13.dp),
@@ -624,7 +624,7 @@ fun RangeFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(64.dp)
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(13.dp),

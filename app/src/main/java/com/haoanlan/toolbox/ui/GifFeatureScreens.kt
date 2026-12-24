@@ -269,8 +269,8 @@ fun VideoToGifScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 272.dp).coerceAtLeast(120.dp)
-            val panelHeight = 116.dp
+            val previewMaxHeight = (maxHeight - 268.dp).coerceAtLeast(120.dp)
+            val panelHeight = 112.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -392,7 +392,7 @@ fun VideoToGifScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(36.dp),
+                                            .height(30.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Surface(
@@ -408,10 +408,10 @@ fun VideoToGifScreen(
                                                     }
                                                 }
                                             },
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(10.dp),
                                             color = MaterialTheme.colorScheme.primary,
                                             contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(34.dp),
+                                            modifier = Modifier.size(28.dp),
                                         ) {
                                             Box(
                                                 modifier = Modifier.fillMaxSize(),
@@ -427,14 +427,14 @@ fun VideoToGifScreen(
                                                     ),
                                                     contentDescription = if (playing) "暂停" else "播放",
                                                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-                                                    modifier = Modifier.size(16.dp),
+                                                    modifier = Modifier.size(14.dp),
                                                 )
                                             }
                                         }
-                                        Spacer(Modifier.width(9.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = formatTimeMs(positionMs),
-                                            fontSize = 17.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
@@ -446,13 +446,13 @@ fun VideoToGifScreen(
                                         ) {
                                             Text(
                                                 text = "${formatSeconds(endMs - startMs)} s",
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                                fontSize = 12.sp,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                             )
                                         }
                                     }
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(6.dp))
                                     RangeFilmstrip(
                                         frames = filmstripFrames,
                                         durationMs = totalMs,
