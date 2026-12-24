@@ -1,5 +1,6 @@
 package com.haoanlan.toolbox.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,9 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,21 +30,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.haoanlan.toolbox.R
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.gifTools
 import com.haoanlan.toolbox.videoTools
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -52,7 +65,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Video
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -291,21 +303,56 @@ private fun SettingsContent(
     contentPadding: PaddingValues,
 ) {
     val uriHandler = LocalUriHandler.current
+    val colors = MiuixTheme.colorScheme
     val modes = listOf(
-        "system" to "跟随系统",
-        "light" to "浅色",
-        "dark" to "深色",
+        Triple("system", "跟随系统", "system"),
+        Triple("light", "浅色", "light"),
+        Triple("dark", "深色", "dark"),
     )
-    val selectedMode = modes.indexOfFirst { it.first == themeMode }.coerceAtLeast(0)
+    val gradient = Brush.verticalGradient(
+        0f to colors.tertiaryContainer.copy(alpha = 0.95f),
+        0.34f to colors.surface,
+        1f to colors.surface,
+    )
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(gradient)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         state = listState,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_foreground_png),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(92.dp)
+                        .clip(RoundedCornerShape(24.dp)),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "工具箱",
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "v0.17.0-miuix8",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+        }
         item {
             SmallTitle(
                 text = "外观",
@@ -313,16 +360,19 @@ private fun SettingsContent(
             )
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                OverlayDropdownPreference(
-                    items = modes.map { it.second },
-                    selectedIndex = selectedMode,
-                    title = "主题",
-                    summary = modes[selectedMode].second,
-                    onSelectedIndexChange = { index ->
-                        onThemeModeChange(modes[index].first)
-                    },
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                modes.forEach { (mode, label, preview) ->
+                    ThemeModeCard(
+                        label = label,
+                        preview = preview,
+                        selected = themeMode == mode,
+                        onClick = { onThemeModeChange(mode) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
         item {
@@ -333,12 +383,6 @@ private fun SettingsContent(
         }
         item {
             Card(modifier = Modifier.fillMaxWidth()) {
-                BasicComponent(
-                    title = "版本",
-                    summary = "0.17.0-miuix7",
-                    endActions = {},
-                )
-                HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                 ArrowPreference(
                     title = "GitHub 仓库",
                     summary = "haoanlan/android-toolbox",
@@ -348,5 +392,102 @@ private fun SettingsContent(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ThemeModeCard(
+    label: String,
+    preview: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = colors.surfaceContainer,
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) colors.primary else colors.dividerLine,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(10.dp)),
+            ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    when (preview) {
+                        "system" -> {
+                            MiniThemePreview(dark = false, modifier = Modifier.weight(1f).fillMaxHeight())
+                            MiniThemePreview(dark = true, modifier = Modifier.weight(1f).fillMaxHeight())
+                        }
+                        "dark" -> MiniThemePreview(dark = true, modifier = Modifier.fillMaxSize())
+                        else -> MiniThemePreview(dark = false, modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) colors.primary else colors.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniThemePreview(
+    dark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val background = if (dark) Color(0xFF14161A) else Color(0xFFF2F3F5)
+    val bar = if (dark) Color(0xFF2B2F36) else Color(0xFFFFFFFF)
+    val accent = Color(0xFF3482FF)
+    Box(
+        modifier = modifier
+            .background(background)
+            .padding(7.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(
+                modifier = Modifier
+                    .width(24.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(2.5.dp))
+                    .background(accent),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(bar),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.65f)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(2.5.dp))
+                    .background(bar.copy(alpha = 0.65f)),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (dark) Color(0xFF3A82FF) else Color(0xFF3482FF)),
+        )
     }
 }

@@ -158,93 +158,59 @@ fun DouyinDownloadScreen(
     val current = media
     Column(modifier = modifier.fillMaxSize()) {
         FeatureColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-        AnimatedContent(
-            targetState = showInput,
-            transitionSpec = {
-                (fadeIn(tween(240)) + expandVertically(tween(300), expandFrom = Alignment.Top)) togetherWith
-                    (fadeOut(tween(160)) + shrinkVertically(tween(260), shrinkTowards = Alignment.Top)) using
-                    SizeTransform(clip = false)
-            },
-            label = "douyinInputArea",
-        ) { inputVisible ->
-            if (inputVisible) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "先解析，确认预览后再下载。支持无水印视频和图集，图集可下载当前一张或全部。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    TextField(
-                        value = link,
-                        onValueChange = { value ->
-                            link = value
-                            media = null
-                            playing = false
-                            selectedImage = 0
-                            if (result != null) result = null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "抖音分享链接",
-                        minLines = 2,
-                        maxLines = 4,
-                        enabled = !busy,
-                        cornerRadius = 20.dp,
-                    )
-                    PrimaryActionButton(
-                        text = "解析",
-                        enabled = link.isNotBlank() && !busy,
-                        busy = parsing,
-                        onClick = {
-                            if (!busy) {
-                                val input = link
-                                scope.launch {
-                                    parsing = true
-                                    result = null
-                                    media = null
-                                    playing = false
-                                    selectedImage = 0
-                                    try {
-                                        media = DouyinDownloader.parse(input)
-                                        showInput = false
-                                    } catch (t: Throwable) {
-                                        result = UiResult("解析失败：${t.describe()}", true)
-                                    } finally {
-                                        parsing = false
-                                    }
+        AnimatedVisibility(
+            visible = showInput,
+            enter = fadeIn(tween(240)) + expandVertically(tween(300), expandFrom = Alignment.Top),
+            exit = fadeOut(tween(160)) + shrinkVertically(tween(260), shrinkTowards = Alignment.Top),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "先解析，确认预览后再下载。支持无水印视频和图集，图集可下载当前一张或全部。",
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                TextField(
+                    value = link,
+                    onValueChange = { value ->
+                        link = value
+                        media = null
+                        playing = false
+                        selectedImage = 0
+                        if (result != null) result = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = "抖音分享链接",
+                    minLines = 2,
+                    maxLines = 4,
+                    enabled = !busy,
+                    cornerRadius = 20.dp,
+                )
+                PrimaryActionButton(
+                    text = "解析",
+                    enabled = link.isNotBlank() && !busy,
+                    busy = parsing,
+                    onClick = {
+                        if (!busy) {
+                            val input = link
+                            scope.launch {
+                                parsing = true
+                                result = null
+                                media = null
+                                playing = false
+                                selectedImage = 0
+                                try {
+                                    media = DouyinDownloader.parse(input)
+                                    showInput = false
+                                } catch (t: Throwable) {
+                                    result = UiResult("解析失败：${t.describe()}", true)
+                                } finally {
+                                    parsing = false
                                 }
                             }
-                        },
-                    )
-                }
-            } else {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MiuixTheme.colorScheme.surfaceContainer,
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Image(
-                            painter = painterResource(TablerOutline.drawable.tabler_ic_check_outline),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.primary),
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "已解析",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                        }
+                    },
+                )
             }
         }
 

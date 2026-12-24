@@ -532,16 +532,15 @@ fun ScrubFilmstrip(
                     end = Offset(x, size.height),
                     strokeWidth = 2.dp.toPx(),
                 )
-                drawRoundRect(
+                drawCircle(
                     color = Color.White,
-                    topLeft = Offset(x - 4.dp.toPx(), 2.dp.toPx()),
-                    size = Size(8.dp.toPx(), 16.dp.toPx()),
-                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                    radius = 4.dp.toPx(),
+                    center = Offset(x, 7.dp.toPx()),
                 )
                 drawCircle(
                     color = accent,
-                    radius = 2.dp.toPx(),
-                    center = Offset(x, 10.dp.toPx()),
+                    radius = 1.8.dp.toPx(),
+                    center = Offset(x, 7.dp.toPx()),
                 )
             }
         }
@@ -609,7 +608,7 @@ fun RangeFilmstrip(
         maxOf(startMs, endMs),
     )
     val positionFraction = clampedPosition.toFloat().div(duration).coerceIn(0f, 1f)
-    val accent = MiuixTheme.colorScheme.primary
+    val accent = Color(0xFFFF9F0A)
 
     val startNow by rememberUpdatedState(startMs)
     val endNow by rememberUpdatedState(endMs)
@@ -750,15 +749,15 @@ fun RangeFilmstrip(
                 )
             }
             if (endX > startX) {
-                val stroke = 2.dp.toPx()
+                val stroke = 2.5.dp.toPx()
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.92f),
-                    topLeft = Offset(startX + stroke, stroke),
+                    color = accent,
+                    topLeft = Offset(startX + stroke / 2f, stroke / 2f),
                     size = Size(
-                        (endX - startX - stroke * 2f).coerceAtLeast(0f),
-                        (size.height - stroke * 2f).coerceAtLeast(0f),
+                        (endX - startX - stroke).coerceAtLeast(0f),
+                        (size.height - stroke).coerceAtLeast(0f),
                     ),
-                    cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx()),
+                    cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
                     style = Stroke(width = stroke),
                 )
             }
@@ -775,16 +774,15 @@ fun RangeFilmstrip(
                 end = Offset(playheadX, size.height),
                 strokeWidth = 2.dp.toPx(),
             )
-            drawRoundRect(
+            drawCircle(
                 color = Color.White,
-                topLeft = Offset(playheadX - 4.dp.toPx(), 2.dp.toPx()),
-                size = Size(8.dp.toPx(), 16.dp.toPx()),
-                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                radius = 4.dp.toPx(),
+                center = Offset(playheadX, 7.dp.toPx()),
             )
             drawCircle(
                 color = accent,
-                radius = 2.dp.toPx(),
-                center = Offset(playheadX, 10.dp.toPx()),
+                radius = 1.8.dp.toPx(),
+                center = Offset(playheadX, 7.dp.toPx()),
             )
         }
         }
@@ -804,7 +802,7 @@ fun RangeFilmstrip(
 private fun RangeHandle(
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(7.dp)
+    val shape = RoundedCornerShape(5.dp)
     Box(
         modifier = modifier
             .width(28.dp)
@@ -813,24 +811,19 @@ private fun RangeHandle(
     ) {
         Box(
             modifier = Modifier
-                .width(14.dp)
-                .height(44.dp)
-                .shadow(3.dp, shape, clip = false)
+                .width(10.dp)
+                .height(46.dp)
+                .shadow(2.dp, shape, clip = false)
                 .clip(shape)
-                .background(MiuixTheme.colorScheme.surfaceContainer)
-                .border(
-                    width = 1.dp,
-                    color = MiuixTheme.colorScheme.primary.copy(alpha = 0.35f),
-                    shape = shape,
-                ),
+                .background(Color(0xFFFF9F0A)),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
-                    .width(2.dp)
+                    .width(1.5.dp)
                     .height(14.dp)
                     .clip(RoundedCornerShape(1.dp))
-                    .background(MiuixTheme.colorScheme.primary),
+                    .background(Color.White.copy(alpha = 0.92f)),
             )
         }
     }

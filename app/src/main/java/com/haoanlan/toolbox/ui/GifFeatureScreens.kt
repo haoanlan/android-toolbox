@@ -840,37 +840,39 @@ private fun AspectRatioRow(
     onSelect: (String) -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         gifRatios.forEach { option ->
             val selected = option.key == selectedKey
             Surface(
                 onClick = { onSelect(option.key) },
-                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = if (selected) {
-                    MiuixTheme.colorScheme.tertiaryContainer
+                    MiuixTheme.colorScheme.primary
                 } else {
                     MiuixTheme.colorScheme.surfaceContainer
                 },
-                border = BorderStroke(
-                    1.dp,
-                    if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.dividerLine,
-                ),
+                contentColor = if (selected) {
+                    MiuixTheme.colorScheme.onPrimary
+                } else {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                },
             ) {
-                Text(
-                    text = option.label,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (selected) {
-                        MiuixTheme.colorScheme.onTertiaryContainer
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    },
-                )
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = option.label,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
