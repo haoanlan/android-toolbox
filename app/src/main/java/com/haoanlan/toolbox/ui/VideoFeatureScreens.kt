@@ -277,7 +277,7 @@ fun ExportFramesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(previewMaxHeight),
-                        contentAlignment = Alignment.TopCenter,
+                        contentAlignment = Alignment.Center,
                     ) {
                         VideoPreviewBox(
                             aspectRatio = videoMeta.displayWidth.toFloat() / videoMeta.displayHeight.toFloat(),

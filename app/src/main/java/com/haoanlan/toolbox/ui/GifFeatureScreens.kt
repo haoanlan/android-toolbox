@@ -292,7 +292,7 @@ fun VideoToGifScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(previewMaxHeight),
-                        contentAlignment = Alignment.TopCenter,
+                        contentAlignment = Alignment.Center,
                     ) {
                         key(pickedFile.uri) {
                             VideoPlayerBox(
