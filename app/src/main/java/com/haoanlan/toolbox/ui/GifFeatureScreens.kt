@@ -3,10 +3,10 @@ package com.haoanlan.toolbox.ui
 import android.content.Context
 import android.graphics.Bitmap as AndroidBitmap
 import android.graphics.BitmapFactory
-import android.graphics.BitmapDrawable
 import android.graphics.ImageDecoder
 import android.graphics.Typeface
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint as AndroidPaint
