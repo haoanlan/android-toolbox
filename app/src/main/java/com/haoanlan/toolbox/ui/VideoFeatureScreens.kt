@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -253,7 +254,7 @@ fun ExportFramesScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 208.dp).coerceAtLeast(120.dp)
+            val previewMaxHeight = (maxHeight - 204.dp).coerceAtLeast(120.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -305,37 +306,43 @@ fun ExportFramesScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(112.dp),
+                            .height(116.dp),
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(32.dp),
+                                    .height(36.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = formatTimeMs(positionMs),
-                                    fontSize = 15.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Spacer(Modifier.weight(1f))
-                                Text(
-                                    text = "共 ${formatTime(videoMeta.durationMs)}",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ) {
+                                    Text(
+                                        text = "共 ${formatTime(videoMeta.durationMs)}",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
                             ScrubFilmstrip(
                                 frames = filmstripFrames,
                                 durationMs = videoMeta.durationMs,
@@ -354,22 +361,24 @@ fun ExportFramesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(60.dp),
+                            .height(48.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         ExportFormatOption(
                             title = "PNG",
-                            subtitle = "无损，文件较大",
                             selected = png,
                             onClick = { png = true },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                         )
                         ExportFormatOption(
                             title = "JPG",
-                            subtitle = "体积小，适合分享",
                             selected = !png,
                             onClick = { png = false },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                         )
                     }
                 } else if (picked != null) {
@@ -422,7 +431,6 @@ fun ExportFramesScreen(
 @Composable
 private fun ExportFormatOption(
     title: String,
-    subtitle: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -448,31 +456,20 @@ private fun ExportFormatOption(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = 10.sp,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
+            Text(
+                text = title,
+                modifier = Modifier.weight(1f),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+            )
             Box(
                 modifier = Modifier
-                    .size(18.dp)
+                    .size(20.dp)
                     .border(
                         width = 1.5.dp,
                         color = if (selected) {
@@ -487,7 +484,7 @@ private fun ExportFormatOption(
                 if (selected) {
                     Box(
                         modifier = Modifier
-                            .size(9.dp)
+                            .size(10.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.onPrimaryContainer),
                     )

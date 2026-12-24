@@ -465,9 +465,9 @@ fun ScrubFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(60.dp)
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(13.dp),
             )
             .pointerInput(durationMs) {
@@ -538,13 +538,13 @@ fun ScrubFilmstrip(
                 )
                 drawCircle(
                     color = Color.White,
-                    radius = 6.dp.toPx(),
-                    center = Offset(x, 11.dp.toPx()),
+                    radius = 5.dp.toPx(),
+                    center = Offset(x, 10.dp.toPx()),
                 )
                 drawCircle(
                     color = accent,
-                    radius = 3.dp.toPx(),
-                    center = Offset(x, 11.dp.toPx()),
+                    radius = 2.5.dp.toPx(),
+                    center = Offset(x, 10.dp.toPx()),
                 )
             }
         }
@@ -624,9 +624,9 @@ fun RangeFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(60.dp)
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(13.dp),
             )
             .pointerInput(durationMs) {
@@ -785,12 +785,12 @@ fun RangeFilmstrip(
             drawCircle(
                 color = Color.White,
                 radius = 5.dp.toPx(),
-                center = Offset(playheadX, 8.dp.toPx()),
+                center = Offset(playheadX, 10.dp.toPx()),
             )
             drawCircle(
                 color = accent,
                 radius = 2.dp.toPx(),
-                center = Offset(playheadX, 8.dp.toPx()),
+                center = Offset(playheadX, 10.dp.toPx()),
             )
         }
         }

@@ -269,8 +269,8 @@ fun VideoToGifScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 268.dp).coerceAtLeast(120.dp)
-            val panelHeight = 112.dp
+            val previewMaxHeight = (maxHeight - 272.dp).coerceAtLeast(120.dp)
+            val panelHeight = 116.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -382,17 +382,17 @@ fun VideoToGifScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(32.dp),
+                                            .height(36.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Surface(
@@ -408,10 +408,10 @@ fun VideoToGifScreen(
                                                     }
                                                 }
                                             },
-                                            shape = RoundedCornerShape(11.dp),
+                                            shape = RoundedCornerShape(12.dp),
                                             color = MaterialTheme.colorScheme.primary,
                                             contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(32.dp),
+                                            modifier = Modifier.size(34.dp),
                                         ) {
                                             Box(
                                                 modifier = Modifier.fillMaxSize(),
@@ -431,22 +431,28 @@ fun VideoToGifScreen(
                                                 )
                                             }
                                         }
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(9.dp))
                                         Text(
                                             text = formatTimeMs(positionMs),
-                                            fontSize = 15.sp,
+                                            fontSize = 17.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Spacer(Modifier.weight(1f))
-                                        Text(
-                                            text = "${formatSeconds(endMs - startMs)} s",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        ) {
+                                            Text(
+                                                text = "${formatSeconds(endMs - startMs)} s",
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                        }
                                     }
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     RangeFilmstrip(
                                         frames = filmstripFrames,
                                         durationMs = totalMs,
