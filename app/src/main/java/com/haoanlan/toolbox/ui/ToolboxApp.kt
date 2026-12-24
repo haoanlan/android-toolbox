@@ -154,11 +154,7 @@ private fun ToolboxApp(
         selectedId = null
     }
 
-    val backdropColor = MiuixTheme.colorScheme.surface
-    val backdrop = rememberLayerBackdrop {
-        drawRect(backdropColor)
-        drawContent()
-    }
+    val backdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -167,275 +163,62 @@ private fun ToolboxApp(
     ) {
         AnimatedContent(
             targetState = selected,
-        transitionSpec = {
-            if (targetState != null) {
-                (fadeIn(tween(240)) + slideInHorizontally(tween(300)) { it / 8 }) togetherWith
-                    fadeOut(tween(160))
+            transitionSpec = {
+                if (targetState != null) {
+                    (fadeIn(tween(240)) + slideInHorizontally(tween(300)) { it / 8 }) togetherWith
+                        fadeOut(tween(160))
+                } else {
+                    fadeIn(tween(240)) togetherWith
+                        (fadeOut(tween(180)) + slideOutHorizontally(tween(280)) { it / 8 })
+                }
+            },
+            label = "detail",
+        ) { tool ->
+            if (tool != null) {
+                ToolDetailScreen(tool = tool, onBack = { selectedId = null })
             } else {
-                fadeIn(tween(240)) togetherWith
-                    (fadeOut(tween(180)) + slideOutHorizontally(tween(280)) { it / 8 })
-            }
-        },
-        label = "detail",
-    ) { tool ->
-        if (tool != null) {
-            ToolDetailScreen(tool = tool, onBack = { selectedId = null })
-        } else {
-            Box(modifier = Modifier.fillMaxSize()) {
-                val topInset = 12.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-                val bottomInset = 84.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-                val tabTitles = listOf("视频工具", "GIF 工具", "设置")
-                var tabCollapsed by remember(tabIndex) { mutableStateOf(false) }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(backdrop),
-                ) {
-                    AnimatedContent(
-                        targetState = tabIndex,
-                        transitionSpec = {
-                            val forward = targetState > initialState
-                            (slideInHorizontally(tween(280)) { width ->
-                                if (forward) width / 12 else -width / 12
-                            } + fadeIn(tween(240))) togetherWith
-                                (slideOutHorizontally(tween(280)) { width ->
-                                    if (forward) -width / 12 else width / 12
-                                } + fadeOut(tween(180)))
-                        },
-                        label = "tabs",
-                    ) { tab ->
-                        stateHolder.SaveableStateProvider(tab) {
-                            when (tab) {
-                                0 -> VideoToolsScreen(
-                                    onOpen = { selectedId = it.id },
-                                    topInset = topInset,
-                                    bottomInset = bottomInset,
-                                )
-                                1 -> GifToolsScreen(
-                                    onOpen = { selectedId = it.id },
-                                    topInset = topInset,
-                                    bottomInset = bottomInset,
-                                )
-                                else -> SettingsScreen(
-                                    themeMode = themeMode,
-                                    onThemeModeChange = onThemeModeChange,
-                                    topInset = topInset,
-                                    bottomInset = bottomInset,
-                                    onCollapsedChange = { if (tab == tabIndex) tabCollapsed = it },
-                                )
-                            }
+                AnimatedContent(
+                    targetState = tabIndex,
+                    transitionSpec = {
+                        val forward = targetState > initialState
+                        (slideInHorizontally(tween(280)) { width ->
+                            if (forward) width / 12 else -width / 12
+                        } + fadeIn(tween(240))) togetherWith
+                            (slideOutHorizontally(tween(280)) { width ->
+                                if (forward) -width / 12 else width / 12
+                            } + fadeOut(tween(180)))
+                    },
+                    label = "tabs",
+                ) { tab ->
+                    stateHolder.SaveableStateProvider(tab) {
+                        when (tab) {
+                            0 -> VideoToolsScreen(
+                                onOpen = { selectedId = it.id },
+                                backdrop = backdrop,
+                                selectedTab = tab,
+                                onSelectTab = { tabIndex = it },
+                                darkTheme = darkTheme,
+                                onToggleTheme = onToggleTheme,
+                            )
+                            1 -> GifToolsScreen(
+                                onOpen = { selectedId = it.id },
+                                backdrop = backdrop,
+                                selectedTab = tab,
+                                onSelectTab = { tabIndex = it },
+                                darkTheme = darkTheme,
+                                onToggleTheme = onToggleTheme,
+                            )
+                            else -> SettingsScreen(
+                                themeMode = themeMode,
+                                onThemeModeChange = onThemeModeChange,
+                                backdrop = backdrop,
+                                selectedTab = tab,
+                                onSelectTab = { tabIndex = it },
+                                darkTheme = darkTheme,
+                                onToggleTheme = onToggleTheme,
+                            )
                         }
                     }
-                }
-                AnimatedVisibility(
-                    visible = tabCollapsed,
-                    enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { -it / 2 },
-                    exit = fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 2 },
-                    modifier = Modifier.align(Alignment.TopCenter),
-                ) {
-                    CollapsedTopBar(
-                        title = tabTitles[tabIndex],
-                        backdrop = backdrop,
-                        darkTheme = darkTheme,
-                        onToggleTheme = onToggleTheme,
-                    )
-                }
-                if (!tabCollapsed) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .statusBarsPadding()
-                            .padding(top = 8.dp, end = 16.dp),
-                    ) {
-                        GlassThemeButton(
-                            backdrop = backdrop,
-                            darkTheme = darkTheme,
-                            onToggleTheme = onToggleTheme,
-                            size = 42.dp,
-                        )
-                    }
-                }
-                Box(modifier = Modifier.align(Alignment.BottomCenter)) {
-                    ToolboxBottomBar(
-                        selectedIndex = tabIndex,
-                        onSelect = { tabIndex = it },
-                        backdrop = backdrop,
-                    )
-                }
-            }
-        }
-    }
-    }
-}
-
-@Composable
-private fun GlassThemeButton(
-    backdrop: LayerBackdrop,
-    darkTheme: Boolean,
-    onToggleTheme: () -> Unit,
-    size: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MiuixTheme.colorScheme
-    val shape = CircleShape
-    Box(
-        modifier = modifier
-            .size(size)
-            .shadow(6.dp, shape, clip = false)
-            .textureBlur(
-                backdrop = backdrop,
-                shape = shape,
-                blurRadius = 20f,
-                colors = BlurDefaults.blurColors(
-                    blendColors = listOf(BlendColorEntry(color = colors.surfaceContainer.copy(alpha = 0.72f))),
-                ),
-            )
-            .clip(shape)
-            .clickable(onClick = onToggleTheme),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painter = painterResource(
-                if (darkTheme) TablerOutline.drawable.tabler_ic_sun_outline
-                else TablerOutline.drawable.tabler_ic_moon_outline,
-            ),
-            contentDescription = if (darkTheme) "切换到浅色" else "切换到深色",
-            colorFilter = ColorFilter.tint(colors.onSurface),
-            modifier = Modifier.size(21.dp),
-        )
-    }
-}
-
-@Composable
-private fun CollapsedTopBar(
-    title: String,
-    backdrop: LayerBackdrop,
-    darkTheme: Boolean,
-    onToggleTheme: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MiuixTheme.colorScheme
-    val shape = RoundedCornerShape(26.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .shadow(8.dp, shape, clip = false)
-                .textureBlur(
-                    backdrop = backdrop,
-                    shape = shape,
-                    blurRadius = 25f,
-                    colors = BlurDefaults.blurColors(
-                        blendColors = listOf(BlendColorEntry(color = colors.surfaceContainer.copy(alpha = 0.72f))),
-                    ),
-                ),
-        ) {
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.title4,
-                color = colors.onSurface,
-                modifier = Modifier.align(Alignment.Center),
-            )
-            Box(modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceContainerHighest)
-                        .clickable(onClick = onToggleTheme),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(
-                            if (darkTheme) TablerOutline.drawable.tabler_ic_sun_outline
-                            else TablerOutline.drawable.tabler_ic_moon_outline,
-                        ),
-                        contentDescription = if (darkTheme) "切换到浅色" else "切换到深色",
-                        colorFilter = ColorFilter.tint(colors.onSurface),
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToolboxBottomBar(
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    backdrop: LayerBackdrop,
-) {
-    val tabs = listOf(
-        "视频" to TablerOutline.drawable.tabler_ic_video_outline,
-        "GIF" to TablerOutline.drawable.tabler_ic_photo_video_outline,
-        "设置" to TablerOutline.drawable.tabler_ic_settings_outline,
-    )
-    val colors = MiuixTheme.colorScheme
-    val shape = RoundedCornerShape(28.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(60.dp)
-                .shadow(12.dp, shape, clip = false)
-                .textureBlur(
-                    backdrop = backdrop,
-                    shape = shape,
-                    blurRadius = 25f,
-                    colors = BlurDefaults.blurColors(
-                        blendColors = listOf(
-                            BlendColorEntry(color = colors.surfaceContainer.copy(alpha = 0.74f)),
-                        ),
-                    ),
-                )
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { index, (label, iconRes) ->
-                val selected = selectedIndex == index
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            if (selected) colors.surfaceContainerHighest else Color.Transparent,
-                        )
-                        .clickable { onSelect(index) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Image(
-                        painter = painterResource(iconRes),
-                        contentDescription = label,
-                        colorFilter = ColorFilter.tint(
-                            if (selected) colors.onSurface
-                            else colors.onSurfaceContainer.copy(alpha = 0.55f),
-                        ),
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) colors.onSurface
-                        else colors.onSurfaceContainer.copy(alpha = 0.55f),
-                    )
                 }
             }
         }
