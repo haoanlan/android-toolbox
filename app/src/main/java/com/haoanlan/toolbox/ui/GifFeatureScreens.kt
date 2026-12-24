@@ -1,7 +1,13 @@
 package com.haoanlan.toolbox.ui
 
 import android.content.Context
+import android.graphics.Bitmap as AndroidBitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint as AndroidPaint
+import android.graphics.Rect
 import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.os.Environment
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -69,6 +76,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -909,6 +917,340 @@ private suspend fun videoToGif(
             displayName = displayName,
         )
         displayName
+    } finally {
+        work.deleteRecursively()
+    }
+}
+
+@Composable
+fun ImagesToGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var images by remember { mutableStateOf<List<MediaFiles.PickedFile>>(emptyList()) }
+    var thumbs by remember { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
+    var selectedIndex by remember { mutableStateOf(0) }
+    var frameMs by rememberSaveable { mutableIntStateOf(500) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UiResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            val added = uris.map { MediaFiles.fromUri(context, it) }
+            val combined = images + added
+            images = combined
+            selectedIndex = (combined.size - 1).coerceAtLeast(0)
+            result = null
+        }
+    }
+
+    LaunchedEffect(images) {
+        selectedIndex = selectedIndex.coerceIn(0, (images.size - 1).coerceAtLeast(0))
+        thumbs = withContext(Dispatchers.IO) {
+            images.map { decodeImageThumb(context, it.uri) }
+        }
+    }
+
+    FeatureColumn(modifier = modifier) {
+        PickFileCard(
+            title = "选择图片",
+            subtitle = "",
+            fileName = if (images.isEmpty()) null else "${images.size} 张图片",
+            onClick = { picker.launch(arrayOf("image/*")) },
+        )
+
+        if (images.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                images.forEachIndexed { index, image ->
+                    val selected = index == selectedIndex
+                    Column(
+                        modifier = Modifier.width(88.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Surface(
+                            onClick = { selectedIndex = index },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(
+                                if (selected) 2.dp else 1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                            modifier = Modifier.size(84.dp),
+                        ) {
+                            val thumb = thumbs.getOrNull(index)
+                            if (thumb != null) {
+                                Image(
+                                    bitmap = thumb,
+                                    contentDescription = image.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "…",
+                                        fontSize = 16.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${index + 1}",
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ImageActionChip(
+                    label = "前移",
+                    enabled = selectedIndex > 0,
+                    onClick = {
+                        val i = selectedIndex
+                        if (i > 0) {
+                            val mutable = images.toMutableList()
+                            val item = mutable.removeAt(i)
+                            mutable.add(i - 1, item)
+                            images = mutable
+                            selectedIndex = i - 1
+                        }
+                    },
+                )
+                ImageActionChip(
+                    label = "后移",
+                    enabled = selectedIndex < images.lastIndex,
+                    onClick = {
+                        val i = selectedIndex
+                        if (i < images.lastIndex) {
+                            val mutable = images.toMutableList()
+                            val item = mutable.removeAt(i)
+                            mutable.add(i + 1, item)
+                            images = mutable
+                            selectedIndex = i + 1
+                        }
+                    },
+                )
+                ImageActionChip(
+                    label = "移除",
+                    enabled = images.isNotEmpty(),
+                    onClick = {
+                        val i = selectedIndex
+                        if (i in images.indices) {
+                            val mutable = images.toMutableList()
+                            mutable.removeAt(i)
+                            images = mutable
+                            selectedIndex = (i - 1).coerceAtLeast(0)
+                        }
+                    },
+                )
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "每张停留",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "${formatSeconds(frameMs.toLong())} s",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    StepButton(
+                        text = "−",
+                        onClick = { frameMs = (frameMs - 100).coerceAtLeast(100) },
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    StepButton(
+                        text = "+",
+                        onClick = { frameMs = (frameMs + 100).coerceAtMost(2000) },
+                    )
+                }
+            }
+        }
+
+        PrimaryActionButton(
+            text = "生成 GIF",
+            enabled = images.isNotEmpty() && !busy,
+            busy = busy,
+            onClick = {
+                if (images.isNotEmpty() && !busy) {
+                    val snapshot = images
+                    val duration = frameMs
+                    scope.launch {
+                        busy = true
+                        result = null
+                        try {
+                            val name = imagesToGif(context, snapshot, duration)
+                            result = UiResult("已保存到 相册/工具箱：$name", false)
+                        } catch (t: Throwable) {
+                            result = UiResult("生成失败：${t.describe()}", true)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+        )
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+@Composable
+private fun ImageActionChip(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = { if (enabled) onClick() },
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (enabled) 1f else 0.45f),
+        contentColor = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+private fun decodeImageThumb(
+    context: Context,
+    uri: Uri,
+    maxDim: Int = 240,
+): ImageBitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDim) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, options)
+        }
+        bitmap?.asImageBitmap()
+    }.getOrNull()
+}
+
+private fun decodeImageForGif(
+    context: Context,
+    uri: Uri,
+    maxDim: Int = 960,
+): AndroidBitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDim) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            BitmapFactory.decodeStream(input, null, options)
+        }
+    }.getOrNull()
+}
+
+private suspend fun imagesToGif(
+    context: Context,
+    images: List<MediaFiles.PickedFile>,
+    frameMs: Int,
+): String = withContext(Dispatchers.IO) {
+    if (images.isEmpty()) error("请先选择图片")
+    val work = MediaFiles.newWorkDir(context)
+    try {
+        val first = decodeImageForGif(context, images.first().uri) ?: error("读取第一张图片失败")
+        val outW: Int
+        val outH: Int
+        run {
+            val maxLong = 480f
+            val scale = minOf(1f, maxLong / maxOf(first.width, first.height).toFloat())
+            outW = (first.width * scale).roundToInt().coerceAtLeast(2)
+            outH = (first.height * scale).roundToInt().coerceAtLeast(2)
+            first.recycle()
+        }
+        val fps = 10
+        val repeatFrames = (frameMs / 100f).roundToInt().coerceIn(1, 50)
+        var frameIndex = 0
+        for (image in images) {
+            val bitmap = decodeImageForGif(context, image.uri) ?: error("读取图片失败：${image.name}")
+            val canvasBitmap = AndroidBitmap.createBitmap(outW, outH, AndroidBitmap.Config.ARGB_8888)
+            val canvas = AndroidCanvas(canvasBitmap)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            val fit = minOf(outW.toFloat() / bitmap.width, outH.toFloat() / bitmap.height)
+            val drawW = bitmap.width * fit
+            val drawH = bitmap.height * fit
+            val left = ((outW - drawW) / 2f).roundToInt()
+            val top = ((outH - drawH) / 2f).roundToInt()
+            canvas.drawBitmap(
+                bitmap,
+                null,
+                Rect(left, top, left + drawW.roundToInt(), top + drawH.roundToInt()),
+                AndroidPaint(AndroidPaint.FILTER_BITMAP_FLAG),
+            )
+            bitmap.recycle()
+            val stream = ByteArrayOutputStream()
+            canvasBitmap.compress(AndroidBitmap.CompressFormat.JPEG, 92, stream)
+            canvasBitmap.recycle()
+            val bytes = stream.toByteArray()
+            repeat(repeatFrames) {
+                File(work, "frame_%04d.jpg".format(frameIndex)).writeBytes(bytes)
+                frameIndex += 1
+            }
+        }
+        val output = File(work, "out.gif")
+        val filter = "fps=$fps,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
+        val command = "-y -framerate $fps -i ${File(work, "frame_%04d.jpg").absolutePath} " +
+            "-vf \"$filter\" -loop 0 ${output.absolutePath}"
+        FFmpegRunner.run(command).getOrThrow()
+        if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
+        val name = "${MediaFiles.baseName(images.first().name)}_合成.gif"
+        MediaFiles.saveFile(
+            context = context,
+            source = output,
+            mime = "image/gif",
+            directory = Environment.DIRECTORY_PICTURES,
+            displayName = name,
+        )
+        name
     } finally {
         work.deleteRecursively()
     }

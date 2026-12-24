@@ -382,6 +382,10 @@ private fun ToolDetailScreen(
                 replaceToken = detailReplaceToken,
                 onPickedStateChange = { detailHasVideo = it },
             )
+            "images_to_gif" -> ImagesToGifScreen(
+                tool = tool,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
             "gif_to_video" -> GifToVideoScreen(tool, Modifier.weight(1f).fillMaxWidth())
             else -> Box(
                 modifier = Modifier
