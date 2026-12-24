@@ -518,7 +518,7 @@ fun RangeFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .height(56.dp)
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(13.dp),
@@ -606,7 +606,6 @@ fun RangeFilmstrip(
     ) {
         val widthPx = constraints.maxWidth.toFloat()
         val handleOuterPx = with(LocalDensity.current) { 28.dp.toPx() }
-        val pillHalfPx = with(LocalDensity.current) { 6.dp.toPx() }
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -689,11 +688,8 @@ fun RangeFilmstrip(
         }
         }
 
-        val maxPillCenter = (widthPx - pillHalfPx).coerceAtLeast(pillHalfPx)
-        val startHandleX = (startFraction * widthPx).coerceIn(pillHalfPx, maxPillCenter) -
-            handleOuterPx / 2f
-        val endHandleX = (endFraction * widthPx).coerceIn(pillHalfPx, maxPillCenter) -
-            handleOuterPx / 2f
+        val startHandleX = startFraction.coerceIn(0f, 1f) * widthPx - handleOuterPx / 2f
+        val endHandleX = endFraction.coerceIn(0f, 1f) * widthPx - handleOuterPx / 2f
         RangeHandle(
             modifier = Modifier.offset { IntOffset(startHandleX.roundToInt(), 0) },
         )

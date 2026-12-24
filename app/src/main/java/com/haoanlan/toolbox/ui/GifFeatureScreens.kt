@@ -103,8 +103,6 @@ private fun ensureGifName(raw: String): String {
 fun VideoToGifScreen(
     tool: Tool,
     modifier: Modifier = Modifier,
-    replaceToken: Int = 0,
-    onPickedStateChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -153,14 +151,6 @@ fun VideoToGifScreen(
             showSheet = false
             result = null
         }
-    }
-
-    LaunchedEffect(replaceToken) {
-        if (replaceToken > 0) picker.launch(arrayOf("video/*"))
-    }
-
-    LaunchedEffect(picked != null) {
-        onPickedStateChange(picked != null)
     }
 
     LaunchedEffect(picked?.uri) {
@@ -269,7 +259,8 @@ fun VideoToGifScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 244.dp).coerceAtLeast(140.dp)
+            val previewMaxHeight = (maxHeight - 252.dp).coerceAtLeast(120.dp)
+            val panelHeight = 106.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -286,211 +277,241 @@ fun VideoToGifScreen(
                     )
                 }
 
-        if (pickedFile != null && info != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(previewMaxHeight),
-                contentAlignment = Alignment.Center,
-            ) {
-                key(pickedFile.uri) {
-                    VideoPlayerBox(
-                        uri = pickedFile.uri,
-                        playing = playing,
-                        onVideoView = { videoView = it },
-                        onDuration = { videoView?.seekFrame(positionMs) },
-                        onCompleted = {
-                            playing = false
-                            positionMs = endMs
-                        },
-                        aspectRatio = info.displayWidth.toFloat() / info.displayHeight.toFloat(),
-                        cropRatio = ratio,
-                        cropScale = cropScale,
-                        cropCenterX = cropCenterX,
-                        cropCenterY = cropCenterY,
-                        onCropChange = { scale, centerX, centerY ->
-                            cropScale = scale
-                            cropCenterX = centerX
-                            cropCenterY = centerY
-                        },
-                        pausedFrame = pausedFrame,
-                        maxHeight = previewMaxHeight,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-
-            val totalMs = info.durationMs
-            val updateStart: (Long) -> Unit = { requested ->
-                val maxStart = (endMs - MIN_RANGE_MS).coerceAtLeast(0L)
-                val next = requested.coerceIn(0L, maxStart)
-                startMs = next
-                playing = false
-                positionMs = next
-                videoView?.seekFrame(next)
-            }
-            val updateEnd: (Long) -> Unit = { requested ->
-                val minEnd = (startMs + MIN_RANGE_MS).coerceAtMost(totalMs)
-                val next = requested.coerceIn(minEnd, totalMs)
-                endMs = next
-                playing = false
-                positionMs = next
-                videoView?.seekFrame(next)
-            }
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = 5.dp, end = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        onClick = {
-                            if (playing) {
-                                playing = false
-                            } else {
-                                positionMs = startMs
-                                videoView?.seekFrame(startMs)
-                                scope.launch {
-                                    delay(100)
-                                    playing = true
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(36.dp),
+                if (pickedFile != null && info != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(previewMaxHeight),
+                        contentAlignment = Alignment.TopCenter,
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
+                        key(pickedFile.uri) {
+                            VideoPlayerBox(
+                                uri = pickedFile.uri,
+                                playing = playing,
+                                onVideoView = { videoView = it },
+                                onDuration = { videoView?.seekFrame(positionMs) },
+                                onCompleted = {
+                                    playing = false
+                                    positionMs = endMs
+                                },
+                                aspectRatio = info.displayWidth.toFloat() / info.displayHeight.toFloat(),
+                                cropRatio = ratio,
+                                cropScale = cropScale,
+                                cropCenterX = cropCenterX,
+                                cropCenterY = cropCenterY,
+                                onCropChange = { scale, centerX, centerY ->
+                                    cropScale = scale
+                                    cropCenterX = centerX
+                                    cropCenterY = centerY
+                                },
+                                pausedFrame = pausedFrame,
+                                maxHeight = previewMaxHeight,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        Surface(
+                            onClick = { picker.launch(arrayOf("video/*")) },
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(4.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
-                            Image(
-                                painter = painterResource(
-                                    if (playing) {
-                                        TablerOutline.drawable.tabler_ic_player_pause_outline
-                                    } else {
-                                        TablerOutline.drawable.tabler_ic_player_play_outline
-                                    },
-                                ),
-                                contentDescription = if (playing) "暂停" else "播放",
-                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-                                modifier = Modifier.size(18.dp),
+                            Text(
+                                text = "换视频",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
                             )
                         }
                     }
-                    Spacer(Modifier.width(10.dp))
+
+                    val totalMs = info.durationMs
+                    val updateStart: (Long) -> Unit = { requested ->
+                        val maxStart = (endMs - MIN_RANGE_MS).coerceAtLeast(0L)
+                        val next = requested.coerceIn(0L, maxStart)
+                        startMs = next
+                        playing = false
+                        positionMs = next
+                        videoView?.seekFrame(next)
+                    }
+                    val updateEnd: (Long) -> Unit = { requested ->
+                        val minEnd = (startMs + MIN_RANGE_MS).coerceAtMost(totalMs)
+                        val next = requested.coerceIn(minEnd, totalMs)
+                        endMs = next
+                        playing = false
+                        positionMs = next
+                        videoView?.seekFrame(next)
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GifTabButton(
+                                label = "时长",
+                                selected = tabIndex == 0,
+                                onClick = { tabIndex = 0 },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp),
+                            )
+                            GifTabButton(
+                                label = "比例",
+                                selected = tabIndex == 1,
+                                onClick = { tabIndex = 1 },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp),
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(panelHeight),
+                    ) {
+                        if (tabIndex == 0) {
+                            Surface(
+                                modifier = Modifier.fillMaxSize(),
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(36.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Surface(
+                                            onClick = {
+                                                if (playing) {
+                                                    playing = false
+                                                } else {
+                                                    positionMs = startMs
+                                                    videoView?.seekFrame(startMs)
+                                                    scope.launch {
+                                                        delay(100)
+                                                        playing = true
+                                                    }
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(34.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Image(
+                                                    painter = painterResource(
+                                                        if (playing) {
+                                                            TablerOutline.drawable.tabler_ic_player_pause_outline
+                                                        } else {
+                                                            TablerOutline.drawable.tabler_ic_player_play_outline
+                                                        },
+                                                    ),
+                                                    contentDescription = if (playing) "暂停" else "播放",
+                                                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
+                                                    modifier = Modifier.size(17.dp),
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = formatTimeMs(positionMs),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Spacer(Modifier.weight(1f))
+                                        Text(
+                                            text = "${formatSeconds(endMs - startMs)} s",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    RangeFilmstrip(
+                                        frames = filmstripFrames,
+                                        durationMs = totalMs,
+                                        startMs = startMs,
+                                        endMs = endMs,
+                                        positionMs = positionMs,
+                                        onStartChange = updateStart,
+                                        onEndChange = updateEnd,
+                                        onPositionChange = { value ->
+                                            playing = false
+                                            positionMs = value
+                                            videoView?.seekFrame(value)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        } else {
+                            AspectRatioRow(
+                                selectedKey = ratioKey,
+                                onSelect = { newKey ->
+                                    if (newKey != ratioKey) {
+                                        ratioKey = newKey
+                                        cropScale = 1f
+                                        cropCenterX = 0.5f
+                                        cropCenterY = 0.5f
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TimeAdjustCard(
+                            label = "开始",
+                            valueMs = startMs,
+                            onDecrease = { updateStart(startMs - TIME_STEP_MS) },
+                            onIncrease = { updateStart(startMs + TIME_STEP_MS) },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TimeAdjustCard(
+                            label = "结束",
+                            valueMs = endMs,
+                            onDecrease = { updateEnd(endMs - TIME_STEP_MS) },
+                            onIncrease = { updateEnd(endMs + TIME_STEP_MS) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else if (picked != null) {
                     Text(
-                        text = formatTimeMs(positionMs),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "${formatSeconds(endMs - startMs)} s",
+                        text = "正在读取视频信息…",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GifTabButton(
-                        label = "时长",
-                        selected = tabIndex == 0,
-                        onClick = { tabIndex = 0 },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(36.dp),
-                    )
-                    GifTabButton(
-                        label = "比例",
-                        selected = tabIndex == 1,
-                        onClick = { tabIndex = 1 },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(36.dp),
-                    )
-                }
-            }
-
-            if (tabIndex == 0) {
-                RangeFilmstrip(
-                    frames = filmstripFrames,
-                    durationMs = totalMs,
-                    startMs = startMs,
-                    endMs = endMs,
-                    positionMs = positionMs,
-                    onStartChange = updateStart,
-                    onEndChange = updateEnd,
-                    onPositionChange = { value ->
-                        playing = false
-                        positionMs = value
-                        videoView?.seekFrame(value)
-                    },
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TimeAdjustCard(
-                        label = "开始",
-                        valueMs = startMs,
-                        onDecrease = { updateStart(startMs - TIME_STEP_MS) },
-                        onIncrease = { updateStart(startMs + TIME_STEP_MS) },
-                        modifier = Modifier.weight(1f),
-                    )
-                    TimeAdjustCard(
-                        label = "结束",
-                        valueMs = endMs,
-                        onDecrease = { updateEnd(endMs - TIME_STEP_MS) },
-                        onIncrease = { updateEnd(endMs + TIME_STEP_MS) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            } else {
-                AspectRatioRow(
-                    selectedKey = ratioKey,
-                    onSelect = { newKey ->
-                        if (newKey != ratioKey) {
-                            ratioKey = newKey
-                            cropScale = 1f
-                            cropCenterX = 0.5f
-                            cropCenterY = 0.5f
-                        }
-                    },
-                )
-            }
-        } else if (picked != null) {
-            Text(
-                text = "正在读取视频信息…",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
             }
         }
 
@@ -745,28 +766,32 @@ private fun TimeAdjustCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     text = label,
+                    modifier = Modifier.weight(1f),
                     fontSize = 10.sp,
                     lineHeight = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = formatTimeMs(valueMs),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                )
+                StepButton(text = "−", onClick = onDecrease)
+                Spacer(Modifier.width(4.dp))
+                StepButton(text = "+", onClick = onIncrease)
             }
-            StepButton(text = "−", onClick = onDecrease)
-            Spacer(Modifier.width(3.dp))
-            StepButton(text = "+", onClick = onIncrease)
+            Text(
+                text = formatTimeMs(valueMs),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -778,10 +803,10 @@ private fun StepButton(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(26.dp),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),

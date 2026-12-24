@@ -37,7 +37,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -317,9 +316,6 @@ private fun ToolDetailScreen(
     tool: Tool,
     onBack: () -> Unit,
 ) {
-    var gifHasVideo by remember(tool.id) { mutableStateOf(false) }
-    var gifReplaceToken by remember(tool.id) { mutableIntStateOf(0) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -350,33 +346,13 @@ private fun ToolDetailScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (tool.id == "video_to_gif" && gifHasVideo) {
-                Surface(
-                    onClick = { gifReplaceToken += 1 },
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Text(
-                        text = "换视频",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
         }
 
         when (tool.id) {
             "douyin" -> DouyinDownloadScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "extract_audio" -> ExtractAudioScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "export_frames" -> ExportFramesScreen(tool, Modifier.weight(1f).fillMaxWidth())
-            "video_to_gif" -> VideoToGifScreen(
-                tool = tool,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                replaceToken = gifReplaceToken,
-                onPickedStateChange = { gifHasVideo = it },
-            )
+            "video_to_gif" -> VideoToGifScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "gif_to_video" -> GifToVideoScreen(tool, Modifier.weight(1f).fillMaxWidth())
             else -> Box(
                 modifier = Modifier
