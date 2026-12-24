@@ -620,12 +620,9 @@ fun RangeFilmstrip(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
-            .background(
-                color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                shape = RoundedCornerShape(8.dp),
-            )
             .pointerInput(durationMs) {
-                val widthPx = size.width.toFloat()
+                val insetPx = 14.dp.toPx()
+                val contentWidthPx = (size.width.toFloat() - insetPx * 2f).coerceAtLeast(1f)
                 val edgeSnapPx = 18.dp.toPx()
                 var activeHandle = 0
                 var baseStart = 0L
@@ -633,45 +630,45 @@ fun RangeFilmstrip(
                 var dragPx = 0f
                 detectDragGestures(
                     onDragStart = { position ->
-                        if (widthPx > 0f) {
-                            val dur = durationNow.coerceAtLeast(1L)
-                            val startX = startNow.toFloat() / dur * widthPx
-                            val endX = endNow.toFloat() / dur * widthPx
-                            val startDistance = abs(position.x - startX)
-                            val endDistance = abs(position.x - endX)
-                            val threshold = 30.dp.toPx()
-                            val nearest = minOf(startDistance, endDistance)
-                            val insideSelection = position.x >= startX && position.x <= endX
-                            activeHandle = when {
-                                nearest <= threshold && startDistance <= endDistance -> 1
-                                nearest <= threshold -> 2
-                                insideSelection -> 3
-                                else -> 0
-                            }
-                            if (activeHandle == 1 || activeHandle == 2) {
-                                baseStart = startNow
-                                baseEnd = endNow
-                                dragPx = 0f
-                            } else if (activeHandle == 3) {
-                                val picked = position.x.coerceIn(startX, endX)
-                                onPositionNow(
-                                    ((picked / widthPx) * dur).roundToLong()
-                                        .coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
-                                )
-                            }
+                        val dur = durationNow.coerceAtLeast(1L)
+                        val localX = position.x - insetPx
+                        val startX = startNow.toFloat() / dur * contentWidthPx
+                        val endX = endNow.toFloat() / dur * contentWidthPx
+                        val startDistance = abs(localX - startX)
+                        val endDistance = abs(localX - endX)
+                        val threshold = 30.dp.toPx()
+                        val nearest = minOf(startDistance, endDistance)
+                        val insideSelection = localX >= startX && localX <= endX
+                        activeHandle = when {
+                            nearest <= threshold && startDistance <= endDistance -> 1
+                            nearest <= threshold -> 2
+                            insideSelection -> 3
+                            else -> 0
+                        }
+                        if (activeHandle == 1 || activeHandle == 2) {
+                            baseStart = startNow
+                            baseEnd = endNow
+                            dragPx = 0f
+                        } else if (activeHandle == 3) {
+                            val picked = localX.coerceIn(startX, endX)
+                            onPositionNow(
+                                ((picked / contentWidthPx) * dur).roundToLong()
+                                    .coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
+                            )
                         }
                     },
                     onDrag = { change, drag ->
-                        if (activeHandle != 0 && widthPx > 0f) {
+                        if (activeHandle != 0) {
                             change.consume()
                             val dur = durationNow.coerceAtLeast(1L)
+                            val localX = change.position.x - insetPx
                             when (activeHandle) {
                                 1, 2 -> {
                                     dragPx += drag.x
-                                    val deltaMs = (dragPx / widthPx * dur).roundToLong()
+                                    val deltaMs = (dragPx / contentWidthPx * dur).roundToLong()
                                     val minGap = 100L.coerceAtMost(dur)
                                     if (activeHandle == 1) {
-                                        val value = if (change.position.x <= edgeSnapPx) {
+                                        val value = if (localX <= edgeSnapPx) {
                                             0L
                                         } else {
                                             (baseStart + deltaMs)
@@ -679,7 +676,7 @@ fun RangeFilmstrip(
                                         }
                                         onStartNow(value)
                                     } else {
-                                        val value = if (change.position.x >= widthPx - edgeSnapPx) {
+                                        val value = if (localX >= contentWidthPx - edgeSnapPx) {
                                             dur
                                         } else {
                                             (baseEnd + deltaMs)
@@ -689,11 +686,11 @@ fun RangeFilmstrip(
                                     }
                                 }
                                 else -> {
-                                    val startX = startNow.toFloat() / dur * widthPx
-                                    val endX = endNow.toFloat() / dur * widthPx
-                                    val picked = change.position.x.coerceIn(startX, endX)
+                                    val startX = startNow.toFloat() / dur * contentWidthPx
+                                    val endX = endNow.toFloat() / dur * contentWidthPx
+                                    val picked = localX.coerceIn(startX, endX)
                                     onPositionNow(
-                                        (picked / widthPx * dur).roundToLong()
+                                        ((picked / contentWidthPx) * dur).roundToLong()
                                             .coerceIn(0L, (dur - 1).coerceAtLeast(0L)),
                                     )
                                 }
@@ -705,88 +702,100 @@ fun RangeFilmstrip(
                 )
             },
     ) {
-        val widthPx = constraints.maxWidth.toFloat()
-        val handleOuterPx = with(LocalDensity.current) { 28.dp.toPx() }
+        val totalWidthPx = constraints.maxWidth.toFloat()
+        val gutterPx = with(LocalDensity.current) { 14.dp.toPx() }
+        val handleWidthPx = with(LocalDensity.current) { 12.dp.toPx() }
+        val gapPx = with(LocalDensity.current) { 2.dp.toPx() }
+        val contentWidthPx = (totalWidthPx - gutterPx * 2f).coerceAtLeast(1f)
+
         Box(
             modifier = Modifier
-                .matchParentSize()
-                .clip(RoundedCornerShape(8.dp)),
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(8.dp)),
             ) {
-                if (frames.isEmpty()) {
-                    Box(Modifier.fillMaxSize())
-                } else {
-                    frames.forEach { frame ->
-                        Image(
-                            bitmap = frame,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .weight(1.001f)
-                                .fillMaxHeight(),
-                            contentScale = ContentScale.Crop,
-                        )
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    if (frames.isEmpty()) {
+                        Box(Modifier.fillMaxSize())
+                    } else {
+                        frames.forEach { frame ->
+                            Image(
+                                bitmap = frame,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .weight(1.001f)
+                                    .fillMaxHeight(),
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
                     }
                 }
             }
 
-        Canvas(Modifier.matchParentSize()) {
-            val startX = size.width * startFraction
-            val endX = size.width * endFraction
-            val dim = Color.Black.copy(alpha = 0.55f)
-            if (startX > 0f) {
-                drawRect(dim, topLeft = Offset.Zero, size = Size(startX, size.height))
-            }
-            if (endX < size.width) {
-                drawRect(
-                    dim,
-                    topLeft = Offset(endX, 0f),
-                    size = Size(size.width - endX, size.height),
+            Canvas(Modifier.matchParentSize()) {
+                val startX = size.width * startFraction
+                val endX = size.width * endFraction
+                val dim = Color.Black.copy(alpha = 0.55f)
+                if (startX > 0f) {
+                    drawRect(dim, topLeft = Offset.Zero, size = Size(startX, size.height))
+                }
+                if (endX < size.width) {
+                    drawRect(
+                        dim,
+                        topLeft = Offset(endX, 0f),
+                        size = Size(size.width - endX, size.height),
+                    )
+                }
+                if (endX > startX) {
+                    val stroke = 2.5.dp.toPx()
+                    drawRoundRect(
+                        color = accent,
+                        topLeft = Offset(startX + stroke / 2f, stroke / 2f),
+                        size = Size(
+                            (endX - startX - stroke).coerceAtLeast(0f),
+                            (size.height - stroke).coerceAtLeast(0f),
+                        ),
+                        cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                        style = Stroke(width = stroke),
+                    )
+                }
+                val playheadX = size.width * positionFraction
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.28f),
+                    start = Offset(playheadX, 0f),
+                    end = Offset(playheadX, size.height),
+                    strokeWidth = 4.dp.toPx(),
                 )
-            }
-            if (endX > startX) {
-                val stroke = 2.5.dp.toPx()
-                drawRoundRect(
+                drawLine(
+                    color = Color.White,
+                    start = Offset(playheadX, 0f),
+                    end = Offset(playheadX, size.height),
+                    strokeWidth = 2.dp.toPx(),
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 4.dp.toPx(),
+                    center = Offset(playheadX, 7.dp.toPx()),
+                )
+                drawCircle(
                     color = accent,
-                    topLeft = Offset(startX + stroke / 2f, stroke / 2f),
-                    size = Size(
-                        (endX - startX - stroke).coerceAtLeast(0f),
-                        (size.height - stroke).coerceAtLeast(0f),
-                    ),
-                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
-                    style = Stroke(width = stroke),
+                    radius = 1.8.dp.toPx(),
+                    center = Offset(playheadX, 7.dp.toPx()),
                 )
             }
-            val playheadX = size.width * positionFraction
-            drawLine(
-                color = Color.Black.copy(alpha = 0.28f),
-                start = Offset(playheadX, 0f),
-                end = Offset(playheadX, size.height),
-                strokeWidth = 4.dp.toPx(),
-            )
-            drawLine(
-                color = Color.White,
-                start = Offset(playheadX, 0f),
-                end = Offset(playheadX, size.height),
-                strokeWidth = 2.dp.toPx(),
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 4.dp.toPx(),
-                center = Offset(playheadX, 7.dp.toPx()),
-            )
-            drawCircle(
-                color = accent,
-                radius = 1.8.dp.toPx(),
-                center = Offset(playheadX, 7.dp.toPx()),
-            )
-        }
         }
 
-        val startHandleX = startFraction.coerceIn(0f, 1f) * widthPx - handleOuterPx / 2f
-        val endHandleX = endFraction.coerceIn(0f, 1f) * widthPx - handleOuterPx / 2f
+        val startEdgePx = gutterPx + startFraction.coerceIn(0f, 1f) * contentWidthPx
+        val endEdgePx = gutterPx + endFraction.coerceIn(0f, 1f) * contentWidthPx
+        val startHandleX = startEdgePx - gapPx - handleWidthPx
+        val endHandleX = endEdgePx + gapPx
         RangeHandle(
             modifier = Modifier.offset { IntOffset(startHandleX.roundToInt(), 0) },
         )
@@ -800,30 +809,21 @@ fun RangeFilmstrip(
 private fun RangeHandle(
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
-            .width(28.dp)
-            .fillMaxHeight(),
+            .width(12.dp)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFFF9F0A)),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .width(12.dp)
-                .fillMaxHeight()
-                .shadow(2.dp, shape, clip = false)
-                .clip(shape)
-                .background(Color(0xFFFF9F0A)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(2.dp)
-                    .height(18.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(Color.White.copy(alpha = 0.92f)),
-            )
-        }
+                .width(2.dp)
+                .height(18.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(Color.White.copy(alpha = 0.92f)),
+        )
     }
 }
 

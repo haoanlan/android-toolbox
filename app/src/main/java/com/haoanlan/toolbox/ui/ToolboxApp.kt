@@ -264,7 +264,7 @@ private fun ToolDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .background(MiuixDynamicBackgroundBrush()),
+                .background(MiuixTheme.colorScheme.surface),
         ) {
             Column(
                 modifier = Modifier

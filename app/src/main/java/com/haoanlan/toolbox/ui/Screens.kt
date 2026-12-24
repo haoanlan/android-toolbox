@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.R
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.gifTools
@@ -61,7 +62,6 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Gif
 import top.yukonga.miuix.kmp.icon.symbol.Settings
-import top.yukonga.miuix.kmp.icon.symbol.Theme
 import top.yukonga.miuix.kmp.icon.symbol.Video
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.toImageVector
@@ -117,12 +117,16 @@ fun ToolboxHome(
                 isContentScrolled = listStates[currentTab].canScrollBackward,
                 scrollBehavior = scrollBehaviors[currentTab],
                 actions = {
+                    val dark = isDarkTheme()
                     GlassIconButton(onClick = onToggleTheme) {
                         Image(
-                            imageVector = MiuixIcons.Symbol.Theme.toImageVector(),
-                            contentDescription = "切换明暗",
+                            painter = painterResource(
+                                if (dark) TablerOutline.drawable.tabler_ic_sun_outline
+                                else TablerOutline.drawable.tabler_ic_moon_outline,
+                            ),
+                            contentDescription = if (dark) "切换到浅色" else "切换到深色",
                             colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(21.dp),
                         )
                     }
                 },
@@ -152,7 +156,7 @@ fun ToolboxHome(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .background(MiuixDynamicBackgroundBrush()),
+                .background(MiuixTheme.colorScheme.surface),
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -339,7 +343,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix9",
+                    text = "v0.17.0-miuix10",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
