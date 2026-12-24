@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,7 +57,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.outline.R as TablerOutline
@@ -118,21 +116,10 @@ private fun VideoPickerCard(
                 onClick = onPick,
             )
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 36.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd,
             ) {
-                Text(
-                    text = picked?.name.orEmpty(),
-                    modifier = Modifier.weight(1f),
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(10.dp))
                 Surface(
                     onClick = onPick,
                     shape = RoundedCornerShape(50),
@@ -141,7 +128,7 @@ private fun VideoPickerCard(
                 ) {
                     Text(
                         text = "换视频",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -161,6 +148,7 @@ fun VideoToGifScreen(
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
     var meta by remember { mutableStateOf<VideoMeta?>(null) }
+    var filmstripFrames by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
     var startMs by remember { mutableStateOf(0L) }
     var endMs by remember { mutableStateOf(0L) }
     var positionMs by remember { mutableStateOf(0L) }
@@ -183,6 +171,7 @@ fun VideoToGifScreen(
         if (uri != null) {
             picked = MediaFiles.fromUri(context, uri)
             meta = null
+            filmstripFrames = emptyList()
             startMs = 0L
             endMs = 0L
             positionMs = 0L
@@ -202,7 +191,11 @@ fun VideoToGifScreen(
     }
 
     LaunchedEffect(picked?.uri) {
-        val file = picked ?: return@LaunchedEffect
+        val file = picked ?: run {
+            filmstripFrames = emptyList()
+            return@LaunchedEffect
+        }
+        filmstripFrames = emptyList()
         try {
             val info = loadVideoMeta(context, file)
             meta = info
@@ -216,6 +209,7 @@ fun VideoToGifScreen(
         } catch (t: Throwable) {
             result = UiResult("读取视频失败：${t.describe()}", true)
         }
+        filmstripFrames = runCatching { generateFilmstrip(context, file, 12) }.getOrDefault(emptyList())
     }
 
     LaunchedEffect(playing) {
@@ -358,7 +352,7 @@ fun VideoToGifScreen(
 
             if (tabIndex == 0) {
                 RangeFilmstrip(
-                    picked = pickedFile,
+                    frames = filmstripFrames,
                     durationMs = info.durationMs,
                     startMs = startMs,
                     endMs = endMs,

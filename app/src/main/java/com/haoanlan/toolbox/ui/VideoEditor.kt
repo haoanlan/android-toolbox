@@ -479,7 +479,7 @@ fun Filmstrip(
 
 @Composable
 fun RangeFilmstrip(
-    picked: MediaFiles.PickedFile?,
+    frames: List<ImageBitmap>,
     durationMs: Long,
     startMs: Long,
     endMs: Long,
@@ -489,13 +489,6 @@ fun RangeFilmstrip(
     onPositionChange: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var frames by remember(picked?.uri) { mutableStateOf<List<ImageBitmap>>(emptyList()) }
-
-    LaunchedEffect(picked?.uri) {
-        frames = if (picked == null) emptyList() else generateFilmstrip(context, picked, 12)
-    }
-
     val duration = durationMs.coerceAtLeast(1L)
     val startFraction = startMs.toFloat().div(duration).coerceIn(0f, 1f)
     val endFraction = endMs.toFloat().div(duration).coerceIn(0f, 1f)
@@ -710,7 +703,7 @@ private fun RangeHandle(
     }
 }
 
-private suspend fun generateFilmstrip(
+internal suspend fun generateFilmstrip(
     context: Context,
     picked: MediaFiles.PickedFile,
     count: Int,
