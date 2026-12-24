@@ -3,12 +3,19 @@ package com.haoanlan.toolbox.ui
 import android.content.Context
 import android.graphics.Bitmap as AndroidBitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapDrawable
+import android.graphics.ImageDecoder
+import android.graphics.Typeface
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint as AndroidPaint
 import android.graphics.Rect
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.widget.ImageView
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,6 +73,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.media.FFmpegRunner
@@ -1263,6 +1271,170 @@ private suspend fun imagesToGif(
     }
 }
 
+data class GifMeta(
+    val width: Int,
+    val height: Int,
+    val frames: Int,
+    val delays: List<Int>,
+)
+
+fun parseGif(file: File): GifMeta? = runCatching {
+    val bytes = file.readBytes()
+    if (bytes.size < 13 || String(bytes, 0, 3) != "GIF") return@runCatching null
+    val width = (bytes[6].toInt() and 0xFF) or ((bytes[7].toInt() and 0xFF) shl 8)
+    val height = (bytes[8].toInt() and 0xFF) or ((bytes[9].toInt() and 0xFF) shl 8)
+    val packed = bytes[10].toInt() and 0xFF
+    var pos = 13
+    if (packed and 0x80 != 0) pos += 3 * (1 shl ((packed and 0x07) + 1))
+    val delays = ArrayList<Int>()
+    var currentDelay = 0
+    while (pos < bytes.size) {
+        when (bytes[pos].toInt() and 0xFF) {
+            0x3B -> break
+            0x21 -> {
+                pos++
+                if (pos >= bytes.size) break
+                val label = bytes[pos].toInt() and 0xFF
+                pos++
+                if (label == 0xF9 && pos < bytes.size) {
+                    val size = bytes[pos].toInt() and 0xFF
+                    pos++
+                    if (size >= 4 && pos + 3 <= bytes.size) {
+                        currentDelay = (bytes[pos + 1].toInt() and 0xFF) or ((bytes[pos + 2].toInt() and 0xFF) shl 8)
+                        pos += size
+                        while (pos < bytes.size) {
+                            val block = bytes[pos].toInt() and 0xFF
+                            pos++
+                            if (block == 0) break
+                            pos += block
+                        }
+                    } else {
+                        while (pos < bytes.size) {
+                            val block = bytes[pos].toInt() and 0xFF
+                            pos++
+                            if (block == 0) break
+                            pos += block
+                        }
+                    }
+                } else {
+                    while (pos < bytes.size) {
+                        val block = bytes[pos].toInt() and 0xFF
+                        pos++
+                        if (block == 0) break
+                        pos += block
+                    }
+                }
+            }
+            0x2C -> {
+                if (pos + 10 > bytes.size) break
+                val imagePacked = bytes[pos + 9].toInt() and 0xFF
+                pos += 10
+                if (imagePacked and 0x80 != 0) {
+                    pos += 3 * (1 shl ((imagePacked and 0x07) + 1))
+                }
+                if (pos < bytes.size) pos++ // LZW minimum code size
+                while (pos < bytes.size) {
+                    val block = bytes[pos].toInt() and 0xFF
+                    pos++
+                    if (block == 0) break
+                    pos += block
+                }
+                delays.add(currentDelay)
+                currentDelay = 0
+            }
+            else -> pos++
+        }
+    }
+    GifMeta(width = width, height = height, frames = delays.size, delays = delays)
+}.getOrNull()
+
+private fun loadGifDrawable(context: Context, file: File): Drawable? {
+    return runCatching {
+        if (Build.VERSION.SDK_INT >= 28) {
+            val source = ImageDecoder.createSource(file)
+            val drawable = ImageDecoder.decodeDrawable(source)
+            if (drawable is AnimatedImageDrawable) {
+                drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+            }
+            drawable
+        } else {
+            val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+            BitmapDrawable(context.resources, bitmap)
+        }
+    }.getOrNull()
+}
+
+@Composable
+private fun GifPreviewView(
+    file: File?,
+    version: Int,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var drawable by remember(file, version) { mutableStateOf<Drawable?>(null) }
+    LaunchedEffect(file, version) {
+        drawable = withContext(Dispatchers.IO) {
+            file?.takeIf { it.exists() }?.let { loadGifDrawable(context, it) }
+        }
+    }
+    AndroidView(
+        factory = { ctx ->
+            ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+        },
+        update = { view ->
+            view.setImageDrawable(drawable)
+            (drawable as? AnimatedImageDrawable)?.start()
+        },
+        modifier = modifier,
+    )
+}
+
+private fun createWatermarkPng(
+    context: Context,
+    text: String,
+    gifWidth: Int,
+    opacity: Float,
+    outFile: File,
+) {
+    val safeText = text.trim()
+    if (safeText.isEmpty()) error("请输入水印文字")
+    val textSize = (gifWidth * 0.065f).coerceIn(20f, 72f)
+    val fill = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        this.textSize = textSize
+        typeface = Typeface.DEFAULT_BOLD
+        style = AndroidPaint.Style.FILL
+    }
+    val stroke = AndroidPaint(fill).apply {
+        color = android.graphics.Color.BLACK
+        style = AndroidPaint.Style.STROKE
+        strokeWidth = (textSize * 0.12f).coerceAtLeast(2f)
+        strokeJoin = AndroidPaint.Join.ROUND
+    }
+    val textWidth = fill.measureText(safeText)
+    val metrics = fill.fontMetrics
+    val padding = (textSize * 0.3f).coerceAtLeast(6f)
+    val wmWidth = (textWidth + padding * 2f).toInt().coerceAtLeast(1)
+    val wmHeight = ((metrics.descent - metrics.ascent) + padding * 2f).toInt().coerceAtLeast(1)
+    val bitmap = AndroidBitmap.createBitmap(wmWidth, wmHeight, AndroidBitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(bitmap)
+    val baseline = -metrics.ascent + padding
+    canvas.drawText(safeText, padding, baseline, stroke)
+    canvas.drawText(safeText, padding, baseline, fill)
+    val alpha = (opacity.coerceIn(0.05f, 1f) * 255f).roundToInt()
+    val faded = AndroidBitmap.createBitmap(wmWidth, wmHeight, AndroidBitmap.Config.ARGB_8888)
+    val fadedCanvas = AndroidCanvas(faded)
+    val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply { this.alpha = alpha }
+    fadedCanvas.drawBitmap(bitmap, 0f, 0f, paint)
+    bitmap.recycle()
+    val png = ByteArrayOutputStream()
+    faded.compress(AndroidBitmap.CompressFormat.PNG, 100, png)
+    faded.recycle()
+    outFile.writeBytes(png.toByteArray())
+}
+
 private data class GifCompressionLevel(
     val key: String,
     val label: String,
@@ -1564,6 +1736,7 @@ private data class GifTransformOption(
     val label: String,
     val suffix: String,
     val args: List<String>,
+    val frameSelection: String? = null,
 )
 
 private val gifRotateOptions = listOf(
@@ -1573,7 +1746,7 @@ private val gifRotateOptions = listOf(
 )
 
 private val gifReverseOptions = listOf(
-    GifTransformOption("倒放", "倒放", listOf("--reverse")),
+    GifTransformOption("倒放", "倒放", emptyList(), frameSelection = "#-1-0"),
 )
 
 @Composable
@@ -1681,6 +1854,7 @@ private suspend fun transformGif(
         args += "--output"
         args += output.absolutePath
         args += input.absolutePath
+        if (option.frameSelection != null) args += option.frameSelection
         Gifsicle.run(context, *args.toTypedArray()).getOrThrow()
         if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
         val name = "${MediaFiles.baseName(picked.name)}_${option.suffix}.gif"
@@ -1877,6 +2051,745 @@ private suspend fun cropGif(
         MediaFiles.saveFile(
             context = context,
             source = output,
+            mime = "image/gif",
+            directory = Environment.DIRECTORY_PICTURES,
+            displayName = name,
+        )
+        name
+    } finally {
+        work.deleteRecursively()
+    }
+}
+
+
+private val editOperationItems = listOf(
+    "crop" to "裁剪",
+    "rotate" to "旋转",
+    "reverse" to "倒放",
+    "watermark" to "水印",
+    "frames" to "帧编辑",
+)
+
+private val editRotateOptions = listOf(
+    "90°" to 90,
+    "180°" to 180,
+    "270°" to 270,
+)
+
+private val editWatermarkPositions = listOf("左上", "右上", "左下", "右下")
+
+private data class EditLoaded(
+    val original: File,
+    val current: File,
+    val meta: GifMeta,
+    val size: Long,
+)
+
+private suspend fun prepareEditGif(context: Context, picked: MediaFiles.PickedFile): EditLoaded =
+    withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "gif_edit_work")
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val original = File(dir, "original.gif")
+        MediaFiles.copyUriToFile(context, picked.uri, original)
+        val current = File(dir, "current.gif")
+        original.copyTo(current, overwrite = true)
+        val meta = parseGif(current) ?: error("读取 GIF 失败")
+        EditLoaded(original = original, current = current, meta = meta, size = current.length())
+    }
+
+private suspend fun replaceWithGifsicleResult(
+    context: Context,
+    input: File,
+    output: File,
+    args: List<String>,
+    frameSelectionAfterInput: String? = null,
+) = withContext(Dispatchers.IO) {
+    val cmd = mutableListOf<String>()
+    cmd += args
+    cmd += "--output"
+    cmd += output.absolutePath
+    cmd += input.absolutePath
+    if (frameSelectionAfterInput != null) cmd += frameSelectionAfterInput
+    Gifsicle.run(context, *cmd.toTypedArray()).getOrThrow()
+    if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
+}
+
+private suspend fun editGifFrames(
+    context: Context,
+    input: File,
+    output: File,
+    step: Int,
+    speed: Float,
+) = withContext(Dispatchers.IO) {
+    val meta = parseGif(input) ?: error("读取 GIF 失败")
+    if (meta.frames <= 0) error("GIF 没有可用帧")
+    val selected = (0 until meta.frames step step.coerceAtLeast(1)).toList()
+    val cmd = mutableListOf<String>()
+    cmd += "-O3"
+    cmd += input.absolutePath
+    selected.forEach { index ->
+        val rawDelay = meta.delays.getOrElse(index) { 0 }
+        val delay = if (speed == 1f) rawDelay else (rawDelay / speed).roundToInt().coerceAtLeast(2)
+        cmd += "-d"
+        cmd += delay.toString()
+        cmd += "#$index"
+    }
+    cmd += "--output"
+    cmd += output.absolutePath
+    Gifsicle.run(context, *cmd.toTypedArray()).getOrThrow()
+    if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
+}
+
+private suspend fun applyWatermarkToGif(
+    context: Context,
+    input: File,
+    output: File,
+    text: String,
+    position: Int,
+    opacity: Float,
+) = withContext(Dispatchers.IO) {
+    val meta = parseGif(input) ?: error("读取 GIF 失败")
+    val png = File(input.parentFile, "watermark.png")
+    createWatermarkPng(context, text, meta.width, opacity, png)
+    val margin = (meta.width / 32).coerceAtLeast(8)
+    val overlay = when (position) {
+        0 -> "$margin:$margin"
+        1 -> "W-w-$margin:$margin"
+        2 -> "$margin:H-h-$margin"
+        else -> "W-w-$margin:H-h-$margin"
+    }
+    val filter = "[0:v][1:v]overlay=$overlay,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
+    val command = "-y -i ${input.absolutePath} -i ${png.absolutePath} -filter_complex \"$filter\" -loop 0 ${output.absolutePath}"
+    FFmpegRunner.run(command).getOrThrow()
+    png.delete()
+    if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
+}
+
+@Composable
+private fun GifEditActionButton(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 11.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun GifOperationChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+        ),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+fun EditGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
+    var originalFile by remember { mutableStateOf<File?>(null) }
+    var workingFile by remember { mutableStateOf<File?>(null) }
+    var meta by remember { mutableStateOf<GifMeta?>(null) }
+    var fileSize by remember { mutableStateOf(0L) }
+    var version by remember { mutableStateOf(0) }
+    var edited by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf<String?>(null) }
+    var cropAspectIndex by remember { mutableStateOf(0) }
+    var cropScale by remember { mutableStateOf(1f) }
+    var cropCenterX by remember { mutableStateOf(0.5f) }
+    var cropCenterY by remember { mutableStateOf(0.5f) }
+    var rotateIndex by remember { mutableStateOf(0) }
+    var wmText by remember { mutableStateOf("") }
+    var wmPosition by remember { mutableStateOf(3) }
+    var wmOpacity by remember { mutableStateOf(0.85f) }
+    var frameStep by remember { mutableStateOf(1) }
+    var frameSpeed by remember { mutableStateOf(1f) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UiResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !busy) {
+            picked = MediaFiles.fromUri(context, uri)
+            originalFile = null
+            workingFile = null
+            meta = null
+            fileSize = 0L
+            edited = false
+            mode = null
+            cropAspectIndex = 0
+            cropScale = 1f
+            cropCenterX = 0.5f
+            cropCenterY = 0.5f
+            rotateIndex = 0
+            wmText = ""
+            wmPosition = 3
+            wmOpacity = 0.85f
+            frameStep = 1
+            frameSpeed = 1f
+            result = null
+        }
+    }
+
+    LaunchedEffect(picked?.uri) {
+        val file = picked ?: return@LaunchedEffect
+        busy = true
+        try {
+            val loaded = prepareEditGif(context, file)
+            originalFile = loaded.original
+            workingFile = loaded.current
+            meta = loaded.meta
+            fileSize = loaded.size
+            version += 1
+        } catch (t: Throwable) {
+            result = UiResult("读取失败：${t.describe()}", true)
+        } finally {
+            busy = false
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            File(context.cacheDir, "gif_edit_work").deleteRecursively()
+        }
+    }
+
+    val m = meta
+    val videoAspect = if (m != null && m.height > 0) m.width.toFloat() / m.height.toFloat() else 1f
+    val cropAspect = gifCropAspectOptions.getOrElse(cropAspectIndex) { gifCropAspectOptions[0] }.aspect ?: videoAspect
+
+    LaunchedEffect(mode) {
+        if (mode == "crop") {
+            cropScale = 1f
+            cropCenterX = 0.5f
+            cropCenterY = 0.5f
+        }
+    }
+    LaunchedEffect(cropAspect, mode) {
+        if (mode == "crop") {
+            cropScale = 1f
+            cropCenterX = 0.5f
+            cropCenterY = 0.5f
+        }
+    }
+
+    fun applyOperation(block: suspend (File, File) -> Unit) {
+        val current = workingFile
+        if (current == null || busy) return
+        scope.launch {
+            busy = true
+            result = null
+            try {
+                val next = File(current.parentFile, "next_${System.nanoTime()}.gif")
+                block(current, next)
+                if (!next.exists() || next.length() == 0L) error("没有生成 GIF")
+                next.copyTo(current, overwrite = true)
+                next.delete()
+                if (!current.exists() || current.length() == 0L) error("无法保存处理结果")
+                val newMeta = parseGif(current) ?: error("读取 GIF 失败")
+                meta = newMeta
+                fileSize = current.length()
+                version += 1
+                edited = true
+                mode = null
+            } catch (t: Throwable) {
+                result = UiResult("操作失败：${t.describe()}", true)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    FeatureColumn(modifier = modifier) {
+        PickFileCard(
+            title = "选择 GIF 文件",
+            subtitle = "",
+            fileName = picked?.name,
+            onClick = { if (!busy) picker.launch(arrayOf("image/gif")) },
+        )
+
+        if (picked != null && m != null && workingFile != null) {
+            VideoPreviewBox(
+                aspectRatio = videoAspect,
+                modifier = Modifier.fillMaxWidth(),
+                maxHeight = 240.dp,
+            ) {
+                GifPreviewView(
+                    file = workingFile,
+                    version = version,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (mode == "crop") {
+                    CropOverlay(
+                        videoAspect = videoAspect,
+                        cropAspect = cropAspect,
+                        cropScale = cropScale,
+                        cropCenterX = cropCenterX,
+                        cropCenterY = cropCenterY,
+                        onCropChange = { scale, centerX, centerY ->
+                            cropScale = scale
+                            cropCenterX = centerX
+                            cropCenterY = centerY
+                        },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${m.width} × ${m.height} · ${m.frames} 帧",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = formatFileSize(fileSize),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                editOperationItems.forEach { (key, label) ->
+                    GifOperationChip(
+                        label = label,
+                        selected = mode == key,
+                        onClick = {
+                            if (!busy) mode = if (mode == key) null else key
+                        },
+                    )
+                }
+            }
+
+            when (mode) {
+                "crop" -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        gifCropAspectOptions.forEachIndexed { index, option ->
+                            CompressionChip(
+                                label = option.label,
+                                selected = index == cropAspectIndex,
+                                onClick = { cropAspectIndex = index },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    GifEditActionButton(
+                        text = "应用裁剪",
+                        enabled = !busy,
+                        onClick = {
+                            val size = meta
+                            if (size != null) {
+                                val frame = cropFrameFor(videoAspect, cropAspect, cropScale, cropCenterX, cropCenterY)
+                                val x = (frame.left * size.width).roundToInt().coerceIn(0, size.width - 1)
+                                val y = (frame.top * size.height).roundToInt().coerceIn(0, size.height - 1)
+                                val w = (frame.width * size.width).roundToInt().coerceIn(1, size.width - x)
+                                val h = (frame.height * size.height).roundToInt().coerceIn(1, size.height - y)
+                                applyOperation { input, output ->
+                                    replaceWithGifsicleResult(
+                                        context = context,
+                                        input = input,
+                                        output = output,
+                                        args = listOf("-O3", "--crop", "$x,$y+${w}x${h}"),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+                "rotate" -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        editRotateOptions.forEachIndexed { index, (label, _) ->
+                            CompressionChip(
+                                label = label,
+                                selected = index == rotateIndex,
+                                onClick = { rotateIndex = index },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    GifEditActionButton(
+                        text = "应用旋转",
+                        enabled = !busy,
+                        onClick = {
+                            val angle = editRotateOptions.getOrElse(rotateIndex) { editRotateOptions[0] }.second
+                            val flag = when (angle) {
+                                90 -> "--rotate-90"
+                                180 -> "--rotate-180"
+                                else -> "--rotate-270"
+                            }
+                            applyOperation { input, output ->
+                                replaceWithGifsicleResult(
+                                    context = context,
+                                    input = input,
+                                    output = output,
+                                    args = listOf("-O3", flag),
+                                )
+                            }
+                        },
+                    )
+                }
+                "reverse" -> {
+                    GifEditActionButton(
+                        text = "应用倒放",
+                        enabled = !busy,
+                        onClick = {
+                            applyOperation { input, output ->
+                                replaceWithGifsicleResult(
+                                    context = context,
+                                    input = input,
+                                    output = output,
+                                    args = listOf("-O3"),
+                                    frameSelectionAfterInput = "#-1-0",
+                                )
+                            }
+                        },
+                    )
+                }
+                "watermark" -> {
+                    OutlinedTextField(
+                        value = wmText,
+                        onValueChange = { wmText = it },
+                        label = { Text("水印文字") },
+                        singleLine = true,
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        editWatermarkPositions.forEachIndexed { index, label ->
+                            CompressionChip(
+                                label = label,
+                                selected = index == wmPosition,
+                                onClick = { wmPosition = index },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "不透明度",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = "${(wmOpacity * 100).roundToInt()}%",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Slider(
+                            value = wmOpacity,
+                            onValueChange = { wmOpacity = it },
+                            valueRange = 0.2f..1f,
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    GifEditActionButton(
+                        text = "添加水印",
+                        enabled = !busy && wmText.isNotBlank(),
+                        onClick = {
+                            val text = wmText
+                            applyOperation { input, output ->
+                                applyWatermarkToGif(
+                                    context = context,
+                                    input = input,
+                                    output = output,
+                                    text = text,
+                                    position = wmPosition,
+                                    opacity = wmOpacity,
+                                )
+                            }
+                        },
+                    )
+                }
+                "frames" -> {
+                    Text(
+                        text = "保留帧",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(1 to "全部", 2 to "每 2 帧", 3 to "每 3 帧").forEach { (step, label) ->
+                            CompressionChip(
+                                label = label,
+                                selected = frameStep == step,
+                                onClick = { frameStep = step },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Text(
+                        text = "播放速度",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(0.5f to "0.5×", 1f to "1×", 2f to "2×").forEach { (speed, label) ->
+                            CompressionChip(
+                                label = label,
+                                selected = frameSpeed == speed,
+                                onClick = { frameSpeed = speed },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    GifEditActionButton(
+                        text = "应用帧编辑",
+                        enabled = !busy,
+                        onClick = {
+                            applyOperation { input, output ->
+                                editGifFrames(
+                                    context = context,
+                                    input = input,
+                                    output = output,
+                                    step = frameStep,
+                                    speed = frameSpeed,
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+
+            if (edited) {
+                GifEditActionButton(
+                    text = "重置为原图",
+                    enabled = !busy,
+                    onClick = {
+                        val original = originalFile
+                        val current = workingFile
+                        if (original != null && current != null) {
+                            scope.launch {
+                                busy = true
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        original.copyTo(current, overwrite = true)
+                                        val newMeta = parseGif(current) ?: error("读取 GIF 失败")
+                                        meta = newMeta
+                                        fileSize = current.length()
+                                    }
+                                    version += 1
+                                    edited = false
+                                    mode = null
+                                    result = null
+                                } catch (t: Throwable) {
+                                    result = UiResult("重置失败：${t.describe()}", true)
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+
+            PrimaryActionButton(
+                text = "保存 GIF",
+                enabled = !busy,
+                busy = busy,
+                onClick = {
+                    val current = workingFile
+                    val file = picked
+                    if (current != null && file != null && !busy) {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val name = "${MediaFiles.baseName(file.name)}_编辑.gif"
+                                withContext(Dispatchers.IO) {
+                                    MediaFiles.saveFile(
+                                        context = context,
+                                        source = current,
+                                        mime = "image/gif",
+                                        directory = Environment.DIRECTORY_PICTURES,
+                                        displayName = name,
+                                    )
+                                }
+                                result = UiResult("已保存到 相册/工具箱：$name", false)
+                            } catch (t: Throwable) {
+                                result = UiResult("保存失败：${t.describe()}", true)
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                },
+            )
+        }
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+private fun findEmbeddedVideo(bytes: ByteArray): Pair<Int, Int>? {
+    val marker = "ftyp".toByteArray(Charsets.US_ASCII)
+    var found: Int? = null
+    var i = 4
+    while (i + 8 <= bytes.size) {
+        var match = true
+        for (j in marker.indices) {
+            if (bytes[i + j] != marker[j]) {
+                match = false
+                break
+            }
+        }
+        if (match) {
+            val brand = String(bytes, i + 4, 4, Charsets.US_ASCII).lowercase()
+            val isImage = brand.startsWith("heic") || brand.startsWith("mif") || brand.startsWith("heix") || brand.startsWith("avif")
+            if (!isImage) {
+                val start = i - 4
+                if (start >= 0) found = start
+            }
+        }
+        i++
+    }
+    val start = found ?: return null
+    return start to bytes.size
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LiveToGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UiResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            picked = MediaFiles.fromUri(context, uri)
+            result = null
+        }
+    }
+
+    FeatureColumn(modifier = modifier) {
+        PickFileCard(
+            title = "选择实况照片或视频",
+            subtitle = "",
+            fileName = picked?.name,
+            onClick = { picker.launch(arrayOf("image/*", "video/*")) },
+        )
+        PrimaryActionButton(
+            text = "转成 GIF",
+            enabled = picked != null && !busy,
+            busy = busy,
+            onClick = {
+                val file = picked
+                if (file != null && !busy) {
+                    scope.launch {
+                        busy = true
+                        result = null
+                        try {
+                            val name = liveToGif(context, file)
+                            result = UiResult("已保存到 相册/工具箱：$name", false)
+                        } catch (t: Throwable) {
+                            result = UiResult("转换失败：${t.describe()}", true)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+        )
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+private suspend fun liveToGif(
+    context: Context,
+    picked: MediaFiles.PickedFile,
+): String = withContext(Dispatchers.IO) {
+    val work = MediaFiles.newWorkDir(context)
+    try {
+        val rawInput = File(work, "input${MediaFiles.extensionFor(context, picked)}")
+        MediaFiles.copyUriToFile(context, picked.uri, rawInput)
+        val extension = MediaFiles.extensionFor(context, picked).lowercase()
+        val isVideo = extension in listOf(".mp4", ".mov", ".m4v", ".3gp", ".webm", ".mkv") ||
+            (context.contentResolver.getType(picked.uri) ?: "").startsWith("video/")
+        val video = if (isVideo) {
+            rawInput
+        } else {
+            val bytes = rawInput.readBytes()
+            val range = findEmbeddedVideo(bytes) ?: error("这张图片里没有找到动态视频")
+            val mp4 = File(work, "live.mp4")
+            mp4.writeBytes(bytes.copyOfRange(range.first, range.second))
+            mp4
+        }
+        val rawGif = File(work, "raw.gif")
+        val filter = "fps=12,scale=480:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
+        FFmpegRunner.run("-y -i ${video.absolutePath} -vf \"$filter\" -loop 0 ${rawGif.absolutePath}").getOrThrow()
+        if (!rawGif.exists() || rawGif.length() == 0L) error("没有生成 GIF")
+        val output = File(work, "out.gif")
+        val optimized = optimizeGif(context, rawGif, output)
+        val source = if (optimized) output else rawGif
+        val name = "${MediaFiles.baseName(picked.name)}_实况.gif"
+        MediaFiles.saveFile(
+            context = context,
+            source = source,
             mime = "image/gif",
             directory = Environment.DIRECTORY_PICTURES,
             displayName = name,

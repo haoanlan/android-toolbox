@@ -394,15 +394,11 @@ private fun ToolDetailScreen(
                 tool = tool,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            "crop_gif" -> CropGifScreen(
+            "edit_gif" -> EditGifScreen(
                 tool = tool,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            "rotate_gif" -> RotateGifScreen(
-                tool = tool,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            "reverse_gif" -> ReverseGifScreen(
+            "live_to_gif" -> LiveToGifScreen(
                 tool = tool,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )

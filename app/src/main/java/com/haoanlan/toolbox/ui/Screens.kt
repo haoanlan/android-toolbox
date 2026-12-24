@@ -83,7 +83,7 @@ fun GifToolsScreen(onOpen: (Tool) -> Unit) {
         item {
             PageHeader(
                 title = "GIF 工具",
-                subtitle = "12 个本地工具，制作、裁剪、压缩与编辑",
+                subtitle = "${gifTools.size} 个本地工具，制作、编辑与转换",
             )
         }
         item {
@@ -102,7 +102,7 @@ fun GifToolsScreen(onOpen: (Tool) -> Unit) {
                 )
             }
         }
-        item { SectionHeader(title = "更多工具", countLabel = "10 项") }
+        item { SectionHeader(title = "更多工具", countLabel = "${moreTools.size} 项") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 moreTools.chunked(2).forEach { rowTools ->
@@ -182,7 +182,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.12.5")
+                        SettingRow(label = "版本", value = "0.16.0")
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Row(
                             modifier = Modifier
