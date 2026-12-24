@@ -37,6 +37,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -177,7 +178,7 @@ fun ToolboxHome(
 private fun VideoToolsContent(
     onOpen: (Tool) -> Unit,
     listState: LazyListState,
-    scrollBehavior: MiuixScrollBehavior,
+    scrollBehavior: ScrollBehavior,
     contentPadding: PaddingValues,
 ) {
     LazyColumn(
@@ -215,7 +216,7 @@ private fun VideoToolsContent(
 private fun GifToolsContent(
     onOpen: (Tool) -> Unit,
     listState: LazyListState,
-    scrollBehavior: MiuixScrollBehavior,
+    scrollBehavior: ScrollBehavior,
     contentPadding: PaddingValues,
 ) {
     val moreTools = gifTools.drop(2)
@@ -286,7 +287,7 @@ private fun SettingsContent(
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     listState: LazyListState,
-    scrollBehavior: MiuixScrollBehavior,
+    scrollBehavior: ScrollBehavior,
     contentPadding: PaddingValues,
 ) {
     val uriHandler = LocalUriHandler.current
