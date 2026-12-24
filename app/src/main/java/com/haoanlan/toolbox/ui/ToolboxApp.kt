@@ -27,20 +27,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +54,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +65,14 @@ import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.allTools
 import com.haoanlan.toolbox.ui.theme.ToolboxTheme
+import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
 
 @Composable
 fun ToolboxRoot() {
@@ -96,20 +101,28 @@ fun ToolboxRoot() {
         }
     }
 
-    ToolboxTheme(darkTheme = darkTheme) {
-        ToolboxApp(
-            darkTheme = darkTheme,
-            themeMode = themeMode,
-            onThemeModeChange = { mode ->
-                themeMode = mode
-                prefs.edit().putString("theme_mode", mode).apply()
-            },
-            onToggleTheme = {
-                val next = if (darkTheme) "light" else "dark"
-                themeMode = next
-                prefs.edit().putString("theme_mode", next).apply()
-            },
+    val miuixController = remember(darkTheme) {
+        ThemeController(
+            colorSchemeMode = if (darkTheme) ColorSchemeMode.Dark else ColorSchemeMode.Light,
+            isDark = darkTheme,
         )
+    }
+    MiuixTheme(controller = miuixController) {
+        ToolboxTheme(darkTheme = darkTheme) {
+            ToolboxApp(
+                darkTheme = darkTheme,
+                themeMode = themeMode,
+                onThemeModeChange = { mode ->
+                    themeMode = mode
+                    prefs.edit().putString("theme_mode", mode).apply()
+                },
+                onToggleTheme = {
+                    val next = if (darkTheme) "light" else "dark"
+                    themeMode = next
+                    prefs.edit().putString("theme_mode", next).apply()
+                },
+            )
+        }
     }
 }
 
@@ -151,7 +164,7 @@ private fun ToolboxApp(
         if (tool != null) {
             ToolDetailScreen(tool = tool, onBack = { selectedId = null })
         } else {
-            Scaffold(
+            MiuixScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(toolboxTopGradientBrush()),
@@ -205,43 +218,34 @@ private fun ToolboxApp(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ToolboxTopBar(
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
 ) {
-    TopAppBar(
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+    val colors = MiuixTheme.colorScheme
+    SmallTopAppBar(
+        title = "工具箱",
+        color = Color.Transparent,
+        titleColor = colors.onSurface,
+        navigationIcon = {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.primary),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(TablerOutline.drawable.tabler_ic_tool_outline),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-                Text(
-                    text = "工具箱",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    letterSpacing = 0.4.sp,
+                Image(
+                    painter = painterResource(TablerOutline.drawable.tabler_ic_tool_outline),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(colors.onPrimary),
+                    modifier = Modifier.size(17.dp),
                 )
             }
         },
         actions = {
-            IconButton(onClick = onToggleTheme) {
+            MiuixIconButton(onClick = onToggleTheme) {
                 Image(
                     painter = painterResource(
                         if (darkTheme) {
@@ -251,17 +255,11 @@ private fun ToolboxTopBar(
                         },
                     ),
                     contentDescription = if (darkTheme) "切换到浅色" else "切换到深色",
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
+                    colorFilter = ColorFilter.tint(colors.onSurfaceVariant),
                     modifier = Modifier.size(22.dp),
                 )
             }
         },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = Color.Transparent,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
     )
 }
 
@@ -275,39 +273,45 @@ private fun ToolboxBottomBar(
         "GIF" to TablerOutline.drawable.tabler_ic_photo_video_outline,
         "设置" to TablerOutline.drawable.tabler_ic_settings_outline,
     )
+    val colors = MiuixTheme.colorScheme
 
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 0.dp,
-    ) {
+    MiuixNavigationBar {
         tabs.forEachIndexed { index, (label, iconRes) ->
-            NavigationBarItem(
-                selected = selectedIndex == index,
-                onClick = { onSelect(index) },
-                icon = {
+            val selected = selectedIndex == index
+            val tint = colors.onSurfaceContainer.copy(alpha = if (selected) 1f else 0.4f)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(NavigationBarDefaults.ItemHeight)
+                    .selectable(
+                        selected = selected,
+                        onClick = { onSelect(index) },
+                        role = Role.Tab,
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = NavigationBarDefaults.IconTopPadding)
+                        .size(NavigationBarDefaults.IconSize),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Image(
                         painter = painterResource(iconRes),
                         contentDescription = label,
-                        colorFilter = ColorFilter.tint(LocalContentColor.current),
+                        colorFilter = ColorFilter.tint(tint),
                         modifier = Modifier.size(24.dp),
                     )
-                },
-                label = {
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
+                }
+                Text(
+                    text = label,
+                    modifier = Modifier.padding(bottom = NavigationBarDefaults.BottomPadding),
+                    fontSize = NavigationBarDefaults.LabelFontSize,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    color = tint,
+                )
+            }
         }
     }
 }
