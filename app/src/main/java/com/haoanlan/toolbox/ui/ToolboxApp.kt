@@ -255,7 +255,7 @@ private fun ToolboxTopBar(
                         },
                     ),
                     contentDescription = if (darkTheme) "切换到浅色" else "切换到深色",
-                    colorFilter = ColorFilter.tint(colors.onSurfaceVariant),
+                    colorFilter = ColorFilter.tint(colors.onSurfaceVariantSummary),
                     modifier = Modifier.size(22.dp),
                 )
             }
