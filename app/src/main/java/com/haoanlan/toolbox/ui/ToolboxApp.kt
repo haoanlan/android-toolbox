@@ -39,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -73,7 +72,10 @@ import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.allTools
 import com.haoanlan.toolbox.ui.theme.ToolboxTheme
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
@@ -358,48 +360,39 @@ private fun ToolDetailScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.background)
-            .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 6.dp, end = 20.dp, top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Image(
-                    painter = painterResource(TablerOutline.drawable.tabler_ic_arrow_left_outline),
-                    contentDescription = "返回",
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Text(
-                text = tool.title,
-                modifier = Modifier.weight(1f),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if ((tool.id == "video_to_gif" || tool.id == "export_frames") && detailHasVideo) {
-                Surface(
-                    onClick = { detailReplaceToken += 1 },
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Text(
-                        text = "换视频",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+        val colors = MiuixTheme.colorScheme
+        SmallTopAppBar(
+            title = tool.title,
+            color = Color.Transparent,
+            titleColor = colors.onSurface,
+            navigationIcon = {
+                MiuixIconButton(onClick = onBack) {
+                    Image(
+                        painter = painterResource(TablerOutline.drawable.tabler_ic_arrow_left_outline),
+                        contentDescription = "返回",
+                        colorFilter = ColorFilter.tint(colors.onSurface),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
-            }
-        }
+            },
+            actions = {
+                if ((tool.id == "video_to_gif" || tool.id == "export_frames") && detailHasVideo) {
+                    MiuixButton(
+                        onClick = { detailReplaceToken += 1 },
+                        colors = ButtonDefaults.buttonColors(
+                            color = colors.tertiaryContainer,
+                            contentColor = colors.onTertiaryContainer,
+                        ),
+                        minHeight = 36.dp,
+                        insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(text = "换视频", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            },
+        )
 
         when (tool.id) {
             "douyin" -> DouyinDownloadScreen(tool, Modifier.weight(1f).fillMaxWidth())

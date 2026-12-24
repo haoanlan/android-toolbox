@@ -15,13 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +29,11 @@ import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.gifTools
 import com.haoanlan.toolbox.videoTools
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun VideoToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp) {
@@ -152,23 +150,12 @@ fun SettingsScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionHeader(title = "外观")
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { index, (mode, label) ->
-                        SegmentedButton(
-                            selected = themeMode == mode,
-                            onClick = { onThemeModeChange(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                            modifier = Modifier.weight(1f),
-                            icon = {},
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (themeMode == mode) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                        }
-                    }
-                }
+                TabRow(
+                    tabs = modes.map { it.second },
+                    selectedTabIndex = modes.indexOfFirst { it.first == themeMode }.coerceAtLeast(0),
+                    onTabSelected = { index -> onThemeModeChange(modes[index].first) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         item {
@@ -176,8 +163,8 @@ fun SettingsScreen(
                 SectionHeader(title = "关于")
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = MiuixTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
                 ) {
                     Column(
                         modifier = Modifier
@@ -185,7 +172,7 @@ fun SettingsScreen(
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
                         SettingRow(label = "版本", value = "0.17.0-miuix1")
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -198,20 +185,20 @@ fun SettingsScreen(
                             Image(
                                 painter = painterResource(TablerOutline.drawable.tabler_ic_brand_github_outline),
                                 contentDescription = null,
-                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant),
+                                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantSummary),
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(9.dp))
                             Text(
                                 text = "GitHub 仓库",
                                 fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = MiuixTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
                                 text = "haoanlan/android-toolbox",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                         }
                     }
@@ -232,13 +219,13 @@ private fun SettingRow(label: String, value: String) {
         Text(
             text = label,
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = MiuixTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.weight(1f))
         Text(
             text = value,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
