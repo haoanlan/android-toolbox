@@ -601,7 +601,7 @@ fun VideoToGifScreen(
                     singleLine = true,
                     enabled = !busy,
                     textStyle = MiuixTheme.textStyles.body1,
-                    insideMargin = androidx.compose.foundation.layout.DpSize(16.dp, 12.dp),
+                    insideMargin = androidx.compose.ui.unit.DpSize(16.dp, 12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
