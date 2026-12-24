@@ -171,7 +171,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.17.0-miuix1")
+                        SettingRow(label = "版本", value = "0.17.0-miuix2")
                         HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                         Row(
                             modifier = Modifier
