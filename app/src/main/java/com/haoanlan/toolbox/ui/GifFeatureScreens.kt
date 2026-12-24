@@ -1,6 +1,7 @@
 package com.haoanlan.toolbox.ui
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.os.Environment
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,6 +37,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +52,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +66,8 @@ import com.haoanlan.toolbox.media.MediaFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.ceil
@@ -104,7 +110,10 @@ fun VideoToGifScreen(
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
     var meta by remember { mutableStateOf<VideoMeta?>(null) }
-    var filmstripFrames by remember { mutableStateOf<List<androidx.compose.ui.graphics.ImageBitmap>>(emptyList()) }
+    var filmstripFrames by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+    var previewRetriever by remember { mutableStateOf<MediaMetadataRetriever?>(null) }
+    var pausedFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+    val previewMutex = remember { Mutex() }
     var startMs by remember { mutableStateOf(0L) }
     var endMs by remember { mutableStateOf(0L) }
     var positionMs by remember { mutableStateOf(0L) }
@@ -174,6 +183,43 @@ fun VideoToGifScreen(
             result = UiResult("读取视频失败：${t.describe()}", true)
         }
         filmstripFrames = runCatching { generateFilmstrip(context, file, 12) }.getOrDefault(emptyList())
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            previewRetriever?.release()
+            previewRetriever = null
+        }
+    }
+
+    LaunchedEffect(picked?.uri) {
+        previewRetriever?.release()
+        previewRetriever = null
+        pausedFrame = null
+        val file = picked ?: return@LaunchedEffect
+        previewRetriever = withContext(Dispatchers.IO) {
+            runCatching {
+                MediaMetadataRetriever().apply { setDataSource(context, file.uri) }
+            }.getOrNull()
+        }
+    }
+
+    LaunchedEffect(playing, positionMs, picked?.uri, previewRetriever, meta?.durationMs) {
+        if (playing) return@LaunchedEffect
+        val retriever = previewRetriever ?: return@LaunchedEffect
+        val total = (meta?.durationMs ?: positionMs).coerceAtLeast(1L)
+        val safe = positionMs.coerceIn(0L, (total - 1L).coerceAtLeast(0L))
+        val bitmap = withContext(Dispatchers.IO) {
+            previewMutex.withLock {
+                runCatching {
+                    retriever.getFrameAtTime(
+                        safe * 1000L,
+                        MediaMetadataRetriever.OPTION_CLOSEST,
+                    )
+                }.getOrNull()
+            }
+        }
+        if (bitmap != null) pausedFrame = bitmap.asImageBitmap()
     }
 
     LaunchedEffect(positionMs, playing, videoView) {
@@ -267,6 +313,7 @@ fun VideoToGifScreen(
                             cropCenterX = centerX
                             cropCenterY = centerY
                         },
+                        pausedFrame = pausedFrame,
                         maxHeight = previewMaxHeight,
                         modifier = Modifier.fillMaxWidth(),
                     )

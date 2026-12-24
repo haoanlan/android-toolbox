@@ -3,7 +3,6 @@ package com.haoanlan.toolbox.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.Image
@@ -227,6 +226,7 @@ fun VideoPlayerBox(
     cropCenterX: Float = 0.5f,
     cropCenterY: Float = 0.5f,
     onCropChange: (Float, Float, Float) -> Unit = { _, _, _ -> },
+    pausedFrame: ImageBitmap? = null,
     maxHeight: Dp = 260.dp,
     modifier: Modifier = Modifier,
 ) {
@@ -239,6 +239,14 @@ fun VideoPlayerBox(
             onCompleted = onCompleted,
             modifier = Modifier.fillMaxSize(),
         )
+        if (!playing && pausedFrame != null) {
+            Image(
+                bitmap = pausedFrame,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.FillBounds,
+            )
+        }
         if (cropRatio != null) {
             CropOverlay(
                 videoAspect = aspectRatio,
@@ -761,8 +769,7 @@ internal suspend fun generateFilmstrip(
 }
 
 fun android.widget.VideoView.seekFrame(ms: Long) {
-    val safe = ms.coerceAtLeast(0L).toInt()
-    seekTo(safe, MediaPlayer.SEEK_CLOSEST)
+    seekTo(ms.coerceAtLeast(0L).toInt())
 }
 
 fun formatTime(ms: Long): String {
