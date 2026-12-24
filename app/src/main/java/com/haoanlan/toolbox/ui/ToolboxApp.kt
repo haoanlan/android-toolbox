@@ -353,7 +353,7 @@ private fun ToolDetailScreen(
             if (tool.id == "video_to_gif" && gifHasVideo) {
                 Surface(
                     onClick = { gifReplaceToken += 1 },
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {

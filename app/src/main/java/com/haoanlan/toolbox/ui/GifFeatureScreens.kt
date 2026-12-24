@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -177,6 +176,10 @@ fun VideoToGifScreen(
         filmstripFrames = runCatching { generateFilmstrip(context, file, 12) }.getOrDefault(emptyList())
     }
 
+    LaunchedEffect(positionMs, playing, videoView) {
+        if (!playing) videoView?.seekFrame(positionMs)
+    }
+
     LaunchedEffect(playing) {
         var initializing = true
         var initTicks = 0
@@ -195,7 +198,7 @@ fun VideoToGifScreen(
                         }
                     } else if (pos >= endMs) {
                         view.pause()
-                        view.seekTo(endMs.toInt())
+                        view.seekFrame(endMs)
                         positionMs = endMs
                         playing = false
                     } else if (pos >= startMs) {
@@ -249,7 +252,7 @@ fun VideoToGifScreen(
                         uri = pickedFile.uri,
                         playing = playing,
                         onVideoView = { videoView = it },
-                        onDuration = { videoView?.seekTo(positionMs.toInt()) },
+                        onDuration = { videoView?.seekFrame(positionMs) },
                         onCompleted = {
                             playing = false
                             positionMs = endMs
@@ -277,7 +280,7 @@ fun VideoToGifScreen(
                 startMs = next
                 playing = false
                 positionMs = next
-                videoView?.seekTo(next.toInt())
+                videoView?.seekFrame(next)
             }
             val updateEnd: (Long) -> Unit = { requested ->
                 val minEnd = (startMs + MIN_RANGE_MS).coerceAtMost(totalMs)
@@ -285,14 +288,14 @@ fun VideoToGifScreen(
                 endMs = next
                 playing = false
                 positionMs = next
-                videoView?.seekTo(next.toInt())
+                videoView?.seekFrame(next)
             }
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp),
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
@@ -308,14 +311,14 @@ fun VideoToGifScreen(
                                 playing = false
                             } else {
                                 positionMs = startMs
-                                videoView?.seekTo(startMs.toInt())
+                                videoView?.seekFrame(startMs)
                                 scope.launch {
                                     delay(100)
                                     playing = true
                                 }
                             }
                         },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(36.dp),
@@ -358,7 +361,7 @@ fun VideoToGifScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp),
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
@@ -399,7 +402,7 @@ fun VideoToGifScreen(
                     onPositionChange = { value ->
                         playing = false
                         positionMs = value
-                        videoView?.seekTo(value.toInt())
+                        videoView?.seekFrame(value)
                     },
                 )
                 Row(
@@ -656,7 +659,7 @@ private fun GifTabButton(
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(14.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -691,7 +694,7 @@ private fun TimeAdjustCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -728,7 +731,7 @@ private fun StepButton(
 ) {
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = RoundedCornerShape(9.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(24.dp),
@@ -756,13 +759,13 @@ private fun AspectRatioRow(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         gifRatios.forEach { option ->
             val selected = option.key == selectedKey
             Surface(
                 onClick = { onSelect(option.key) },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = if (selected) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -773,53 +776,17 @@ private fun AspectRatioRow(
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                 ),
             ) {
-                Column(
-                    modifier = Modifier
-                        .width(62.dp)
-                        .padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        modifier = Modifier.size(28.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val r = option.ratio
-                        val iconWidth = when {
-                            r == null -> 22f
-                            r >= 1f -> 26f
-                            else -> 26f * r
-                        }
-                        val iconHeight = when {
-                            r == null -> 22f
-                            r >= 1f -> 26f / r
-                            else -> 26f
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(iconWidth.dp, iconHeight.dp)
-                                .border(
-                                    width = 1.5.dp,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    shape = RoundedCornerShape(3.dp),
-                                ),
-                        )
-                    }
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        text = option.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
+                Text(
+                    text = option.label,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
             }
         }
     }

@@ -209,7 +209,6 @@ fun ExportFramesScreen(
         val videoMeta = meta ?: return@LaunchedEffect
         val retriever = frameRetriever ?: return@LaunchedEffect
         if (preview == null) previewLoading = true
-        delay(60)
         val safeTime = positionMs.coerceIn(0L, (videoMeta.durationMs - 1).coerceAtLeast(0L))
         val bitmap = withContext(Dispatchers.IO) {
             frameMutex.withLock {

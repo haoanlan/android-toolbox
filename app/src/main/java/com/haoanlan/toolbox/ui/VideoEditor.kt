@@ -3,6 +3,7 @@ package com.haoanlan.toolbox.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.Image
@@ -757,6 +758,11 @@ internal suspend fun generateFilmstrip(
     } finally {
         retriever.release()
     }
+}
+
+fun android.widget.VideoView.seekFrame(ms: Long) {
+    val safe = ms.coerceAtLeast(0L).toInt()
+    seekTo(safe, MediaPlayer.SEEK_CLOSEST)
 }
 
 fun formatTime(ms: Long): String {
