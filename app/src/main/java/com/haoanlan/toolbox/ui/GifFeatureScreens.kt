@@ -5,14 +5,9 @@ import android.os.Environment
 import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -95,51 +90,6 @@ private fun ensureGifName(raw: String): String {
     val cleaned = raw.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
     val withExt = if (cleaned.endsWith(".gif", ignoreCase = true)) cleaned else "$cleaned.gif"
     return withExt.ifBlank { "toolbox.gif" }
-}
-
-@Composable
-private fun VideoPickerCard(
-    picked: MediaFiles.PickedFile?,
-    onPick: () -> Unit,
-) {
-    AnimatedContent(
-        targetState = picked != null,
-        transitionSpec = {
-            fadeIn(tween(220)) togetherWith fadeOut(tween(140))
-        },
-        label = "videoPickerShrink",
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(tween(280)),
-    ) { hasVideo ->
-        if (!hasVideo) {
-            PickFileCard(
-                title = "选择视频文件",
-                subtitle = "",
-                fileName = null,
-                onClick = onPick,
-            )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                Surface(
-                    onClick = onPick,
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Text(
-                        text = "换视频",
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -259,7 +209,7 @@ fun VideoToGifScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 296.dp).coerceIn(140.dp, 230.dp)
+            val previewMaxHeight = (maxHeight - 244.dp).coerceIn(140.dp, 340.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -267,34 +217,46 @@ fun VideoToGifScreen(
                     .padding(top = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                VideoPickerCard(
-                    picked = picked,
-                    onPick = { picker.launch(arrayOf("video/*")) },
-                )
+                if (pickedFile == null) {
+                    PickFileCard(
+                        title = "选择视频文件",
+                        subtitle = "",
+                        fileName = null,
+                        onClick = { picker.launch(arrayOf("video/*")) },
+                    )
+                }
 
         if (pickedFile != null && info != null) {
-            key(pickedFile.uri) {
-                VideoPlayerBox(
-                    uri = pickedFile.uri,
-                    playing = playing,
-                    onVideoView = { videoView = it },
-                    onDuration = { videoView?.seekTo(positionMs.toInt()) },
-                    onCompleted = {
-                        playing = false
-                        positionMs = endMs
-                    },
-                    aspectRatio = info.displayWidth.toFloat() / info.displayHeight.toFloat(),
-                    cropRatio = ratio,
-                    cropScale = cropScale,
-                    cropCenterX = cropCenterX,
-                    cropCenterY = cropCenterY,
-                    onCropChange = { scale, centerX, centerY ->
-                        cropScale = scale
-                        cropCenterX = centerX
-                        cropCenterY = centerY
-                    },
-                    maxHeight = previewMaxHeight,
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(previewMaxHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                key(pickedFile.uri) {
+                    VideoPlayerBox(
+                        uri = pickedFile.uri,
+                        playing = playing,
+                        onVideoView = { videoView = it },
+                        onDuration = { videoView?.seekTo(positionMs.toInt()) },
+                        onCompleted = {
+                            playing = false
+                            positionMs = endMs
+                        },
+                        aspectRatio = info.displayWidth.toFloat() / info.displayHeight.toFloat(),
+                        cropRatio = ratio,
+                        cropScale = cropScale,
+                        cropCenterX = cropCenterX,
+                        cropCenterY = cropCenterY,
+                        onCropChange = { scale, centerX, centerY ->
+                            cropScale = scale
+                            cropCenterX = centerX
+                            cropCenterY = centerY
+                        },
+                        maxHeight = previewMaxHeight,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             val totalMs = info.durationMs
@@ -315,9 +277,14 @@ fun VideoToGifScreen(
                 videoView?.seekTo(next.toInt())
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .height(46.dp),
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -379,6 +346,28 @@ fun VideoToGifScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            Surface(
+                onClick = { picker.launch(arrayOf("video/*")) },
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.height(46.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "换视频",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
             }
 
             TabRow(
@@ -446,30 +435,52 @@ fun VideoToGifScreen(
                 )
             }
         } else if (picked != null) {
-            Text(
-                text = "正在读取视频信息…",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "正在读取视频信息…",
+                    modifier = Modifier.weight(1f),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                    onClick = { picker.launch(arrayOf("video/*")) },
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Text(
+                        text = "换视频",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 8.dp),
-        ) {
-            PrimaryActionButton(
-                text = "下一步",
-                enabled = pickedFile != null && info != null && endMs > startMs,
-                busy = false,
-                onClick = {
-                    playing = false
-                    showSheet = true
-                },
-            )
+        if (pickedFile != null && info != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 10.dp, bottom = 14.dp),
+            ) {
+                PrimaryActionButton(
+                    text = "下一步",
+                    enabled = endMs > startMs,
+                    busy = false,
+                    onClick = {
+                        playing = false
+                        showSheet = true
+                    },
+                )
+            }
         }
     }
 

@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -515,6 +514,7 @@ fun RangeFilmstrip(
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .pointerInput(durationMs) {
                 val widthPx = size.width.toFloat()
+                val edgeSnapPx = 18.dp.toPx()
                 var activeHandle = 0
                 var baseStart = 0L
                 var baseEnd = 0L
@@ -559,12 +559,20 @@ fun RangeFilmstrip(
                                     val deltaMs = (dragPx / widthPx * dur).roundToLong()
                                     val minGap = 100L.coerceAtMost(dur)
                                     if (activeHandle == 1) {
-                                        val value = (baseStart + deltaMs)
-                                            .coerceIn(0L, (baseEnd - minGap).coerceAtLeast(0L))
+                                        val value = if (change.position.x <= edgeSnapPx) {
+                                            0L
+                                        } else {
+                                            (baseStart + deltaMs)
+                                                .coerceIn(0L, (baseEnd - minGap).coerceAtLeast(0L))
+                                        }
                                         onStartNow(value)
                                     } else {
-                                        val value = (baseEnd + deltaMs)
-                                            .coerceIn((baseStart + minGap).coerceAtMost(dur), dur)
+                                        val value = if (change.position.x >= widthPx - edgeSnapPx) {
+                                            dur
+                                        } else {
+                                            (baseEnd + deltaMs)
+                                                .coerceIn((baseStart + minGap).coerceAtMost(dur), dur)
+                                        }
                                         onEndNow(value)
                                     }
                                 }
