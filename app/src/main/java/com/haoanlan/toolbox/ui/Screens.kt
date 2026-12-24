@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.outline.R as TablerOutline
@@ -37,10 +38,10 @@ import com.haoanlan.toolbox.gifTools
 import com.haoanlan.toolbox.videoTools
 
 @Composable
-fun VideoToolsScreen(onOpen: (Tool) -> Unit) {
+fun VideoToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -73,11 +74,11 @@ fun VideoToolsScreen(onOpen: (Tool) -> Unit) {
 }
 
 @Composable
-fun GifToolsScreen(onOpen: (Tool) -> Unit) {
+fun GifToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp) {
     val moreTools = gifTools.drop(2)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -128,6 +129,7 @@ fun GifToolsScreen(onOpen: (Tool) -> Unit) {
 fun SettingsScreen(
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
+    topInset: Dp = 0.dp,
 ) {
     val uriHandler = LocalUriHandler.current
     val modes = listOf(
@@ -138,7 +140,7 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {

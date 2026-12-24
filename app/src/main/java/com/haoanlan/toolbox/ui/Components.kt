@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,9 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+fun isDarkTheme(): Boolean = MiuixTheme.colorScheme.background.luminance() < 0.5f
 
 @Composable
 fun toolAccent(tool: Tool): Color {
@@ -51,8 +51,8 @@ fun toolAccent(tool: Tool): Color {
 
 @Composable
 fun toolboxTopGradientBrush(): Brush {
-    val background = MaterialTheme.colorScheme.background
-    val top = lerp(background, MaterialTheme.colorScheme.primaryContainer, 0.55f)
+    val background = MiuixTheme.colorScheme.background
+    val top = lerp(background, MiuixTheme.colorScheme.tertiaryContainer, 0.55f)
     return Brush.verticalGradient(0f to top, 0.36f to background, 1f to background)
 }
 
@@ -61,13 +61,13 @@ fun PageHeader(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.displaySmall,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = MiuixTheme.textStyles.title1,
+            color = MiuixTheme.colorScheme.onBackground,
         )
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
@@ -80,14 +80,14 @@ fun SectionHeader(title: String, countLabel: String = "") {
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MiuixTheme.textStyles.title4,
+            color = MiuixTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.weight(1f))
         Text(
             text = countLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
@@ -131,7 +131,7 @@ fun FeaturedToolCard(
             .fillMaxWidth()
             .height(174.dp),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MiuixTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, accent.copy(alpha = 0.22f)),
         shadowElevation = 0.dp,
     ) {
@@ -160,7 +160,7 @@ fun FeaturedToolCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                            .background(MiuixTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -174,14 +174,14 @@ fun FeaturedToolCard(
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = tool.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MiuixTheme.textStyles.title2,
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = tool.summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -200,14 +200,14 @@ fun MediumToolCard(
     val shape = RoundedCornerShape(24.dp)
     val accent = toolAccent(tool)
     val background = if (emphasized) {
-        MaterialTheme.colorScheme.surfaceContainer
+        MiuixTheme.colorScheme.surfaceContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
+        MiuixTheme.colorScheme.surfaceContainer
     }
     val borderColor = if (emphasized) {
         accent.copy(alpha = 0.22f)
     } else {
-        MaterialTheme.colorScheme.outlineVariant
+        MiuixTheme.colorScheme.dividerLine
     }
 
     Surface(
@@ -233,15 +233,15 @@ fun MediumToolCard(
                 Image(
                     painter = painterResource(TablerOutline.drawable.tabler_ic_chevron_right_outline),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.55f)),
                     modifier = Modifier.size(17.dp),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = tool.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MiuixTheme.textStyles.title4,
+                    color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -249,7 +249,7 @@ fun MediumToolCard(
                     text = tool.summary,
                     fontSize = 10.5.sp,
                     lineHeight = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -269,8 +269,8 @@ fun CompactToolCard(
         onClick = onClick,
         modifier = modifier.height(126.dp),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MiuixTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
         shadowElevation = 1.dp,
     ) {
         Column(
@@ -288,7 +288,7 @@ fun CompactToolCard(
                 Image(
                     painter = painterResource(TablerOutline.drawable.tabler_ic_chevron_right_outline),
                     contentDescription = null,
-                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
+                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.45f)),
                     modifier = Modifier.size(15.dp),
                 )
             }
@@ -298,7 +298,7 @@ fun CompactToolCard(
                     fontSize = 13.5.sp,
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -306,7 +306,7 @@ fun CompactToolCard(
                     text = tool.summary,
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

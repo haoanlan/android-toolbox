@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateBottomPadding
+import androidx.compose.foundation.layout.calculateTopPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.RowScope
@@ -49,11 +54,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,13 +75,21 @@ import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.allTools
 import com.haoanlan.toolbox.ui.theme.ToolboxTheme
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
-import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarDefaults
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.blur.BlendColorEntry
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 
 @Composable
 fun ToolboxRoot() {
@@ -143,10 +160,15 @@ private fun ToolboxApp(
         selectedId = null
     }
 
+    val backdrop = rememberLayerBackdrop {
+        drawRect(MiuixTheme.colorScheme.background)
+        drawContent()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(toolboxTopGradientBrush()),
+            .background(MiuixTheme.colorScheme.background),
     ) {
         AnimatedContent(
             targetState = selected,
@@ -165,16 +187,8 @@ private fun ToolboxApp(
             ToolDetailScreen(tool = tool, onBack = { selectedId = null })
         } else {
             MiuixScaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(toolboxTopGradientBrush()),
+                modifier = Modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
-                topBar = {
-                    ToolboxTopBar(
-                        darkTheme = darkTheme,
-                        onToggleTheme = onToggleTheme,
-                    )
-                },
                 bottomBar = {
                     ToolboxBottomBar(
                         selectedIndex = tabIndex,
@@ -182,35 +196,57 @@ private fun ToolboxApp(
                     )
                 },
             ) { innerPadding ->
+                val topInset = 52.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
+                        .padding(bottom = innerPadding.calculateBottomPadding()),
                 ) {
-                    AnimatedContent(
-                        targetState = tabIndex,
-                        transitionSpec = {
-                            val forward = targetState > initialState
-                            (slideInHorizontally(tween(280)) { width ->
-                                if (forward) width / 12 else -width / 12
-                            } + fadeIn(tween(240))) togetherWith
-                                (slideOutHorizontally(tween(280)) { width ->
-                                    if (forward) -width / 12 else width / 12
-                                } + fadeOut(tween(180)))
-                        },
-                        label = "tabs",
-                    ) { tab ->
-                        stateHolder.SaveableStateProvider(tab) {
-                            when (tab) {
-                                0 -> VideoToolsScreen(onOpen = { selectedId = it.id })
-                                1 -> GifToolsScreen(onOpen = { selectedId = it.id })
-                                else -> SettingsScreen(
-                                    themeMode = themeMode,
-                                    onThemeModeChange = onThemeModeChange,
-                                )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop),
+                    ) {
+                        AnimatedContent(
+                            targetState = tabIndex,
+                            transitionSpec = {
+                                val forward = targetState > initialState
+                                (slideInHorizontally(tween(280)) { width ->
+                                    if (forward) width / 12 else -width / 12
+                                } + fadeIn(tween(240))) togetherWith
+                                    (slideOutHorizontally(tween(280)) { width ->
+                                        if (forward) -width / 12 else width / 12
+                                    } + fadeOut(tween(180)))
+                            },
+                            label = "tabs",
+                        ) { tab ->
+                            stateHolder.SaveableStateProvider(tab) {
+                                when (tab) {
+                                    0 -> VideoToolsScreen(
+                                        onOpen = { selectedId = it.id },
+                                        topInset = topInset,
+                                    )
+                                    1 -> GifToolsScreen(
+                                        onOpen = { selectedId = it.id },
+                                        topInset = topInset,
+                                    )
+                                    else -> SettingsScreen(
+                                        themeMode = themeMode,
+                                        onThemeModeChange = onThemeModeChange,
+                                        topInset = topInset,
+                                    )
+                                }
                             }
                         }
                     }
+                    ToolboxTopBar(
+                        backdrop = backdrop,
+                        darkTheme = darkTheme,
+                        onToggleTheme = onToggleTheme,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter),
+                    )
                 }
             }
         }
@@ -220,47 +256,73 @@ private fun ToolboxApp(
 
 @Composable
 private fun ToolboxTopBar(
+    backdrop: LayerBackdrop,
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    SmallTopAppBar(
-        title = "工具箱",
-        color = Color.Transparent,
-        titleColor = colors.onSurface,
-        navigationIcon = {
-            Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(TablerOutline.drawable.tabler_ic_tool_outline),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(colors.onPrimary),
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        },
-        actions = {
-            MiuixIconButton(onClick = onToggleTheme) {
-                Image(
-                    painter = painterResource(
-                        if (darkTheme) {
-                            TablerOutline.drawable.tabler_ic_sun_outline
-                        } else {
-                            TablerOutline.drawable.tabler_ic_moon_outline
-                        },
-                    ),
-                    contentDescription = if (darkTheme) "切换到浅色" else "切换到深色",
-                    colorFilter = ColorFilter.tint(colors.onSurfaceVariantSummary),
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        },
-    )
+    val blurSupported = isRuntimeShaderSupported()
+    val barModifier = if (blurSupported) {
+        Modifier.progressiveTextureBlur(
+            backdrop = backdrop,
+            shape = RectangleShape,
+            blurRadius = 25f,
+            gradient = ProgressiveBlur.Top,
+            colors = BlurDefaults.blurColors(
+                blendColors = listOf(BlendColorEntry(color = colors.surface.copy(alpha = 0.82f))),
+            ),
+        )
+    } else {
+        Modifier.background(
+            Brush.verticalGradient(
+                listOf(
+                    colors.background.copy(alpha = 0.96f),
+                    colors.background.copy(alpha = 0.88f),
+                    colors.background.copy(alpha = 0f),
+                ),
+            ),
+        )
+    }
+    Box(modifier = modifier.then(barModifier)) {
+        SmallTopAppBar(
+            title = "工具箱",
+            color = Color.Transparent,
+            titleColor = colors.onSurface,
+            navigationIcon = {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(TablerOutline.drawable.tabler_ic_tool_outline),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(colors.onPrimary),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            },
+            actions = {
+                MiuixIconButton(onClick = onToggleTheme) {
+                    Image(
+                        painter = painterResource(
+                            if (darkTheme) {
+                                TablerOutline.drawable.tabler_ic_sun_outline
+                            } else {
+                                TablerOutline.drawable.tabler_ic_moon_outline
+                            },
+                        ),
+                        contentDescription = if (darkTheme) "切换到浅色" else "切换到深色",
+                        colorFilter = ColorFilter.tint(colors.onSurfaceVariantSummary),
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -273,45 +335,14 @@ private fun ToolboxBottomBar(
         "GIF" to TablerOutline.drawable.tabler_ic_photo_video_outline,
         "设置" to TablerOutline.drawable.tabler_ic_settings_outline,
     )
-    val colors = MiuixTheme.colorScheme
-
-    MiuixNavigationBar {
+    FloatingNavigationBar {
         tabs.forEachIndexed { index, (label, iconRes) ->
-            val selected = selectedIndex == index
-            val tint = colors.onSurfaceContainer.copy(alpha = if (selected) 1f else 0.4f)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(NavigationBarDefaults.ItemHeight)
-                    .selectable(
-                        selected = selected,
-                        onClick = { onSelect(index) },
-                        role = Role.Tab,
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Top,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(top = NavigationBarDefaults.IconTopPadding)
-                        .size(NavigationBarDefaults.IconSize),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(iconRes),
-                        contentDescription = label,
-                        colorFilter = ColorFilter.tint(tint),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                Text(
-                    text = label,
-                    modifier = Modifier.padding(bottom = NavigationBarDefaults.BottomPadding),
-                    fontSize = NavigationBarDefaults.LabelFontSize,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = tint,
-                )
-            }
+            FloatingNavigationBarItem(
+                selected = selectedIndex == index,
+                onClick = { onSelect(index) },
+                icon = ImageVector.vectorResource(iconRes),
+                label = label,
+            )
         }
     }
 }
@@ -327,7 +358,7 @@ private fun ToolDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(toolboxTopGradientBrush())
+            .background(MiuixTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {

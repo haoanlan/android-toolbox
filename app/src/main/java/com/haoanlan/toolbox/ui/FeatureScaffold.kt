@@ -2,11 +2,11 @@ package com.haoanlan.toolbox.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,33 +15,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.composables.icons.tabler.outline.R as TablerOutline
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 data class UiResult(val text: String, val error: Boolean)
 
@@ -73,54 +72,49 @@ fun PickFileCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MiuixTheme.colorScheme
     Surface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainer,
+        border = BorderStroke(1.dp, colors.dividerLine),
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier.padding(15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .padding(0.dp),
-                contentAlignment = Alignment.Center,
+            Surface(
+                modifier = Modifier.size(44.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
             ) {
-                Surface(
-                    modifier = Modifier.size(42.dp),
-                    shape = RoundedCornerShape(13.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Image(
-                            painter = painterResource(TablerOutline.drawable.tabler_ic_upload_outline),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer),
-                            modifier = Modifier.size(21.dp),
-                        )
-                    }
+                Box(contentAlignment = Alignment.Center) {
+                    Image(
+                        painter = painterResource(TablerOutline.drawable.tabler_ic_upload_outline),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(colors.onPrimaryContainer),
+                        modifier = Modifier.size(21.dp),
+                    )
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.onSurface,
                 )
                 val detail = fileName ?: subtitle
                 if (detail.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = detail,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -129,9 +123,9 @@ fun PickFileCard(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = "选择",
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+                color = colors.primary,
             )
         }
     }
@@ -147,98 +141,30 @@ fun ResultDialog(
     val splitAt = raw.indexOf('：')
     val headline = if (splitAt > 0) raw.substring(0, splitAt) else raw
     val detail = if (splitAt > 0) raw.substring(splitAt + 1) else null
+    val summary = if (detail.isNullOrBlank()) headline else "$headline\n$detail"
 
-    Dialog(
+    WindowDialog(
+        show = true,
+        title = if (current.error) "操作失败" else "操作完成",
+        summary = summary,
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        onDismissFinished = onDismiss,
     ) {
-        Surface(
-            modifier = Modifier
-                .padding(horizontal = 36.dp)
-                .widthIn(max = 340.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            shadowElevation = 20.dp,
+        val colors = MiuixTheme.colorScheme
+        Button(
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            colors = if (current.error) {
+                ButtonDefaults.buttonColors(
+                    color = colors.error,
+                    contentColor = colors.onError,
+                )
+            } else {
+                ButtonDefaults.buttonColorsPrimary()
+            },
+            insideMargin = PaddingValues(vertical = 13.dp, horizontal = 16.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (current.error) {
-                                MaterialTheme.colorScheme.errorContainer
-                            } else {
-                                MaterialTheme.colorScheme.primaryContainer
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(
-                            if (current.error) {
-                                TablerOutline.drawable.tabler_ic_alert_circle_outline
-                            } else {
-                                TablerOutline.drawable.tabler_ic_check_outline
-                            },
-                        ),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(
-                            if (current.error) {
-                                MaterialTheme.colorScheme.onErrorContainer
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            },
-                        ),
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = if (current.error) "操作失败" else "操作完成",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = headline,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                if (!detail.isNullOrBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = detail,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Spacer(Modifier.height(22.dp))
-                Button(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(46.dp),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Text(
-                        text = "好",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+            Text(text = "好", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -254,22 +180,24 @@ fun PrimaryActionButton(
     Button(
         onClick = onClick,
         enabled = enabled && !busy,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColorsPrimary(),
+        insideMargin = PaddingValues(vertical = 14.dp, horizontal = 16.dp),
     ) {
         if (busy) {
             CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
+                size = 18.dp,
                 strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary,
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = MiuixTheme.colorScheme.onPrimary,
+                    backgroundColor = Color.Transparent,
+                ),
             )
             Spacer(Modifier.width(10.dp))
         }
         Text(
             text = text,
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
         )
     }
@@ -281,16 +209,9 @@ fun StatusBanner(
     error: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val background = if (error) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
-    }
-    val content = if (error) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    }
+    val colors = MiuixTheme.colorScheme
+    val background = if (error) colors.errorContainer else colors.secondaryContainer
+    val content = if (error) colors.onErrorContainer else colors.onSurface
     val icon = if (error) {
         TablerOutline.drawable.tabler_ic_alert_circle_outline
     } else {
@@ -298,8 +219,10 @@ fun StatusBanner(
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = background,
+        contentColor = content,
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -329,14 +252,14 @@ fun NumberField(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedTextField(
+    TextField(
         value = value,
         onValueChange = { input ->
             if (input.length <= 6 && (input.isEmpty() || input.matches(Regex("\\d{0,4}(\\.\\d{0,2})?")))) {
                 onValueChange(input)
             }
         },
-        label = { Text(label, fontSize = 11.sp) },
+        label = label,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
