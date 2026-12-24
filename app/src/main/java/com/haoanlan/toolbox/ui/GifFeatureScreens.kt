@@ -895,7 +895,6 @@ private suspend fun videoToGif(
     try {
         val input = File(work, "input${MediaFiles.extensionFor(context, picked)}")
         MediaFiles.copyUriToFile(context, picked.uri, input)
-        val output = File(work, "out.gif")
         val filters = buildList {
             if (cropW != null && cropH != null) {
                 add("crop=$cropW:$cropH:${cropX ?: 0}:${cropY ?: 0}")
@@ -905,14 +904,18 @@ private suspend fun videoToGif(
         }
         val filter = filters.joinToString(",") +
             ",split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
-        val command = "-y -ss $startSec -i ${input.absolutePath} -t $durationSec -vf $filter -loop 0 ${output.absolutePath}"
+        val rawGif = File(work, "raw.gif")
+        val command = "-y -ss $startSec -i ${input.absolutePath} -t $durationSec -vf $filter -loop 0 ${rawGif.absolutePath}"
         FFmpegRunner.run(command).getOrThrow()
-        if (!output.exists() || output.length() == 0L) {
+        if (!rawGif.exists() || rawGif.length() == 0L) {
             error("没有生成 GIF")
         }
+        val output = File(work, "out.gif")
+        val optimized = optimizeGif(context, rawGif, output)
+        val result = if (optimized) output else rawGif
         MediaFiles.saveFile(
             context = context,
-            source = output,
+            source = result,
             mime = "image/gif",
             directory = Environment.DIRECTORY_PICTURES,
             displayName = displayName,
@@ -1237,16 +1240,19 @@ private suspend fun imagesToGif(
                 frameIndex += 1
             }
         }
-        val output = File(work, "out.gif")
+        val rawOutput = File(work, "raw.gif")
         val filter = "fps=$fps,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
         val command = "-y -framerate $fps -i ${File(work, "frame_%04d.jpg").absolutePath} " +
-            "-vf \"$filter\" -loop 0 ${output.absolutePath}"
+            "-vf \"$filter\" -loop 0 ${rawOutput.absolutePath}"
         FFmpegRunner.run(command).getOrThrow()
-        if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
+        if (!rawOutput.exists() || rawOutput.length() == 0L) error("没有生成 GIF")
+        val output = File(work, "out.gif")
+        val optimized = optimizeGif(context, rawOutput, output)
+        val result = if (optimized) output else rawOutput
         val name = "${MediaFiles.baseName(images.first().name)}_合成.gif"
         MediaFiles.saveFile(
             context = context,
-            source = output,
+            source = result,
             mime = "image/gif",
             directory = Environment.DIRECTORY_PICTURES,
             displayName = name,
@@ -1275,6 +1281,15 @@ private fun formatFileSize(bytes: Long): String {
     val kb = bytes / 1024.0
     if (kb < 1024) return "%.0f KB".format(kb)
     return "%.1f MB".format(kb / 1024.0)
+}
+
+private suspend fun optimizeGif(
+    context: Context,
+    input: File,
+    output: File,
+): Boolean = withContext(Dispatchers.IO) {
+    val result = Gifsicle.run(context, "-O3", "--output", output.absolutePath, input.absolutePath)
+    result.isSuccess && output.exists() && output.length() > 0L
 }
 
 @Composable
@@ -1540,6 +1555,333 @@ private suspend fun splitGif(
             )
         }
         frames.size
+    } finally {
+        work.deleteRecursively()
+    }
+}
+
+private data class GifTransformOption(
+    val label: String,
+    val suffix: String,
+    val args: List<String>,
+)
+
+private val gifRotateOptions = listOf(
+    GifTransformOption("90°", "旋转90", listOf("--rotate-90")),
+    GifTransformOption("180°", "旋转180", listOf("--rotate-180")),
+    GifTransformOption("270°", "旋转270", listOf("--rotate-270")),
+)
+
+private val gifReverseOptions = listOf(
+    GifTransformOption("倒放", "倒放", listOf("--reverse")),
+)
+
+@Composable
+fun RotateGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) = GifTransformScreen(
+    modifier = modifier,
+    actionLabel = "旋转 GIF",
+    options = gifRotateOptions,
+)
+
+@Composable
+fun ReverseGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) = GifTransformScreen(
+    modifier = modifier,
+    actionLabel = "倒放 GIF",
+    options = gifReverseOptions,
+)
+
+@Composable
+private fun GifTransformScreen(
+    modifier: Modifier = Modifier,
+    actionLabel: String,
+    options: List<GifTransformOption>,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
+    var optionIndex by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UiResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            picked = MediaFiles.fromUri(context, uri)
+            result = null
+        }
+    }
+
+    FeatureColumn(modifier = modifier) {
+        PickFileCard(
+            title = "选择 GIF 文件",
+            subtitle = "",
+            fileName = picked?.name,
+            onClick = { picker.launch(arrayOf("image/gif")) },
+        )
+        if (picked != null && options.size > 1) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                options.forEachIndexed { index, option ->
+                    CompressionChip(
+                        label = option.label,
+                        selected = index == optionIndex,
+                        onClick = { optionIndex = index },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        PrimaryActionButton(
+            text = actionLabel,
+            enabled = picked != null && !busy,
+            busy = busy,
+            onClick = {
+                val file = picked
+                if (file != null && !busy) {
+                    val option = options.getOrElse(optionIndex) { options.first() }
+                    scope.launch {
+                        busy = true
+                        result = null
+                        try {
+                            val name = transformGif(context, file, option)
+                            result = UiResult("已保存到 相册/工具箱：$name", false)
+                        } catch (t: Throwable) {
+                            result = UiResult("处理失败：${t.describe()}", true)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+        )
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+private suspend fun transformGif(
+    context: Context,
+    picked: MediaFiles.PickedFile,
+    option: GifTransformOption,
+): String = withContext(Dispatchers.IO) {
+    val work = MediaFiles.newWorkDir(context)
+    try {
+        val input = File(work, "input.gif")
+        MediaFiles.copyUriToFile(context, picked.uri, input)
+        val output = File(work, "out.gif")
+        val args = mutableListOf<String>()
+        args += "-O3"
+        args += option.args
+        args += "--output"
+        args += output.absolutePath
+        args += input.absolutePath
+        Gifsicle.run(context, *args.toTypedArray()).getOrThrow()
+        if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
+        val name = "${MediaFiles.baseName(picked.name)}_${option.suffix}.gif"
+        MediaFiles.saveFile(
+            context = context,
+            source = output,
+            mime = "image/gif",
+            directory = Environment.DIRECTORY_PICTURES,
+            displayName = name,
+        )
+        name
+    } finally {
+        work.deleteRecursively()
+    }
+}
+
+private data class GifCropAspectOption(
+    val label: String,
+    val aspect: Float?,
+)
+
+private val gifCropAspectOptions = listOf(
+    GifCropAspectOption("原图", null),
+    GifCropAspectOption("1:1", 1f),
+    GifCropAspectOption("4:5", 4f / 5f),
+    GifCropAspectOption("16:9", 16f / 9f),
+)
+
+@Composable
+fun CropGifScreen(
+    tool: Tool,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var picked by remember { mutableStateOf<MediaFiles.PickedFile?>(null) }
+    var dimensions by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var preview by remember { mutableStateOf<ImageBitmap?>(null) }
+    var aspectIndex by remember { mutableStateOf(1) }
+    var cropScale by remember { mutableStateOf(1f) }
+    var cropCenterX by remember { mutableStateOf(0.5f) }
+    var cropCenterY by remember { mutableStateOf(0.5f) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<UiResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            picked = MediaFiles.fromUri(context, uri)
+            preview = null
+            dimensions = null
+            aspectIndex = 0
+            cropScale = 1f
+            cropCenterX = 0.5f
+            cropCenterY = 0.5f
+            result = null
+        }
+    }
+
+    LaunchedEffect(picked?.uri) {
+        val file = picked ?: run {
+            preview = null
+            dimensions = null
+            return@LaunchedEffect
+        }
+        val loaded = withContext(Dispatchers.IO) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            runCatching {
+                context.contentResolver.openInputStream(file.uri)?.use { input ->
+                    BitmapFactory.decodeStream(input, null, bounds)
+                }
+            }
+            val dims = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                bounds.outWidth to bounds.outHeight
+            } else {
+                null
+            }
+            dims to decodeImageForGif(context, file.uri, maxDim = 640)?.asImageBitmap()
+        }
+        dimensions = loaded.first
+        preview = loaded.second
+    }
+
+    val dims = dimensions
+    val videoAspect = dims?.let { it.first.toFloat() / it.second.toFloat() } ?: 1f
+    val cropAspect = gifCropAspectOptions.getOrElse(aspectIndex) { gifCropAspectOptions[0] }.aspect ?: videoAspect
+
+    LaunchedEffect(cropAspect) {
+        cropScale = 1f
+        cropCenterX = 0.5f
+        cropCenterY = 0.5f
+    }
+
+    FeatureColumn(modifier = modifier) {
+        PickFileCard(
+            title = "选择 GIF 文件",
+            subtitle = "",
+            fileName = picked?.name,
+            onClick = { picker.launch(arrayOf("image/gif")) },
+        )
+        if (preview != null && dims != null) {
+            VideoPreviewBox(
+                aspectRatio = videoAspect,
+                modifier = Modifier.fillMaxWidth(),
+                maxHeight = 260.dp,
+            ) {
+                Image(
+                    bitmap = preview!!,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds,
+                )
+                CropOverlay(
+                    videoAspect = videoAspect,
+                    cropAspect = cropAspect,
+                    cropScale = cropScale,
+                    cropCenterX = cropCenterX,
+                    cropCenterY = cropCenterY,
+                    onCropChange = { scale, centerX, centerY ->
+                        cropScale = scale
+                        cropCenterX = centerX
+                        cropCenterY = centerY
+                    },
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                gifCropAspectOptions.forEachIndexed { index, option ->
+                    CompressionChip(
+                        label = option.label,
+                        selected = index == aspectIndex,
+                        onClick = { aspectIndex = index },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        PrimaryActionButton(
+            text = "裁剪 GIF",
+            enabled = picked != null && dims != null && !busy,
+            busy = busy,
+            onClick = {
+                val file = picked
+                val size = dims
+                if (file != null && size != null && !busy) {
+                    val frame = cropFrameFor(videoAspect, cropAspect, cropScale, cropCenterX, cropCenterY)
+                    val x = (frame.left * size.first).roundToInt().coerceIn(0, size.first - 1)
+                    val y = (frame.top * size.second).roundToInt().coerceIn(0, size.second - 1)
+                    val w = (frame.width * size.first).roundToInt().coerceIn(1, size.first - x)
+                    val h = (frame.height * size.second).roundToInt().coerceIn(1, size.second - y)
+                    scope.launch {
+                        busy = true
+                        result = null
+                        try {
+                            val name = cropGif(context, file, x, y, w, h)
+                            result = UiResult("已保存到 相册/工具箱：$name", false)
+                        } catch (t: Throwable) {
+                            result = UiResult("裁剪失败：${t.describe()}", true)
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+        )
+    }
+    ResultDialog(result = result, onDismiss = { result = null })
+}
+
+private suspend fun cropGif(
+    context: Context,
+    picked: MediaFiles.PickedFile,
+    x: Int,
+    y: Int,
+    w: Int,
+    h: Int,
+): String = withContext(Dispatchers.IO) {
+    val work = MediaFiles.newWorkDir(context)
+    try {
+        val input = File(work, "input.gif")
+        MediaFiles.copyUriToFile(context, picked.uri, input)
+        val output = File(work, "out.gif")
+        val args = mutableListOf<String>()
+        args += "-O3"
+        args += "--crop"
+        args += "$x,$y+${w}x${h}"
+        args += "--output"
+        args += output.absolutePath
+        args += input.absolutePath
+        Gifsicle.run(context, *args.toTypedArray()).getOrThrow()
+        if (!output.exists() || output.length() == 0L) error("没有生成 GIF")
+        val name = "${MediaFiles.baseName(picked.name)}_裁剪.gif"
+        MediaFiles.saveFile(
+            context = context,
+            source = output,
+            mime = "image/gif",
+            directory = Environment.DIRECTORY_PICTURES,
+            displayName = name,
+        )
+        name
     } finally {
         work.deleteRecursively()
     }

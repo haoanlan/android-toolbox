@@ -264,7 +264,7 @@ fun VideoPlayerBox(
 }
 
 @Composable
-private fun CropOverlay(
+fun CropOverlay(
     videoAspect: Float,
     cropAspect: Float,
     cropScale: Float,
