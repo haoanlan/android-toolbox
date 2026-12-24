@@ -800,8 +800,9 @@ fun RangeFilmstrip(
 
         val startEdgePx = gutterPx + startFraction.coerceIn(0f, 1f) * contentWidthPx
         val endEdgePx = gutterPx + endFraction.coerceIn(0f, 1f) * contentWidthPx
-        val startHandleX = startEdgePx - handlePx / 2f
-        val endHandleX = endEdgePx - handlePx / 2f
+        val strokePx = with(LocalDensity.current) { 2.5.dp.toPx() }
+        val startHandleX = startEdgePx + strokePx / 2f - handlePx / 2f
+        val endHandleX = endEdgePx - strokePx / 2f - handlePx / 2f
         RangeHandle(
             modifier = Modifier.offset { IntOffset(startHandleX.roundToInt(), 0) },
         )
