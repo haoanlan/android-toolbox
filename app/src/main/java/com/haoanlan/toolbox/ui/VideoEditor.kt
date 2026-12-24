@@ -465,7 +465,7 @@ fun ScrubFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(62.dp)
+            .height(64.dp)
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(13.dp),
@@ -498,7 +498,7 @@ fun ScrubFilmstrip(
         ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (frames.isEmpty()) {
                     Box(Modifier.fillMaxSize())
@@ -509,7 +509,8 @@ fun ScrubFilmstrip(
                             contentDescription = null,
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight(),
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(4.dp)),
                             contentScale = ContentScale.Crop,
                         )
                     }
@@ -517,6 +518,12 @@ fun ScrubFilmstrip(
             }
             Canvas(Modifier.matchParentSize()) {
                 val x = size.width * fraction.coerceIn(0f, 1f)
+                if (x > 0f) {
+                    drawRect(
+                        color = accent.copy(alpha = 0.14f),
+                        size = Size(x, size.height),
+                    )
+                }
                 drawLine(
                     color = Color.Black.copy(alpha = 0.35f),
                     start = Offset(x, 0f),
@@ -531,13 +538,13 @@ fun ScrubFilmstrip(
                 )
                 drawCircle(
                     color = Color.White,
-                    radius = 5.dp.toPx(),
-                    center = Offset(x, 8.dp.toPx()),
+                    radius = 6.dp.toPx(),
+                    center = Offset(x, 11.dp.toPx()),
                 )
                 drawCircle(
                     color = accent,
-                    radius = 2.dp.toPx(),
-                    center = Offset(x, 8.dp.toPx()),
+                    radius = 3.dp.toPx(),
+                    center = Offset(x, 11.dp.toPx()),
                 )
             }
         }
@@ -617,7 +624,7 @@ fun RangeFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(62.dp)
+            .height(64.dp)
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(13.dp),
@@ -712,20 +719,22 @@ fun RangeFilmstrip(
         ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-            if (frames.isEmpty()) {
-                Box(Modifier.fillMaxSize())
-            } else {
-                frames.forEach { frame ->
-                    Image(
-                        bitmap = frame,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentScale = ContentScale.Crop,
-                    )
+                if (frames.isEmpty()) {
+                    Box(Modifier.fillMaxSize())
+                } else {
+                    frames.forEach { frame ->
+                        Image(
+                            bitmap = frame,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(4.dp)),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
                 }
             }
         }
@@ -810,22 +819,22 @@ private fun RangeHandle(
     ) {
         Box(
             modifier = Modifier
-                .width(12.dp)
-                .height(38.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .width(14.dp)
+                .height(40.dp)
+                .clip(RoundedCornerShape(7.dp))
                 .background(Color.White)
                 .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(6.dp),
+                    width = 1.5.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(7.dp),
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Box(
                 modifier = Modifier
-                    .width(2.dp)
+                    .width(3.dp)
                     .height(16.dp)
-                    .clip(RoundedCornerShape(1.dp))
+                    .clip(RoundedCornerShape(1.5.dp))
                     .background(MaterialTheme.colorScheme.primary),
             )
         }

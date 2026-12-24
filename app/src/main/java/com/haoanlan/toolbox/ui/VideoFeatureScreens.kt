@@ -158,6 +158,8 @@ private suspend fun extractAudio(
 fun ExportFramesScreen(
     tool: Tool,
     modifier: Modifier = Modifier,
+    replaceToken: Int = 0,
+    onPickedStateChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -191,6 +193,14 @@ fun ExportFramesScreen(
         }
     }
 
+    LaunchedEffect(replaceToken) {
+        if (replaceToken > 0) picker.launch(arrayOf("video/*"))
+    }
+
+    LaunchedEffect(picked != null) {
+        onPickedStateChange(picked != null)
+    }
+
     LaunchedEffect(picked?.uri) {
         val file = picked
         if (file == null) {
@@ -210,7 +220,7 @@ fun ExportFramesScreen(
         } catch (t: Throwable) {
             result = UiResult("读取视频失败：${t.describe()}", true)
         }
-        filmstripFrames = runCatching { generateFilmstrip(context, file, 12) }.getOrDefault(emptyList())
+        filmstripFrames = runCatching { generateFilmstrip(context, file, 8) }.getOrDefault(emptyList())
     }
 
     val frameRetriever = retrieverState.value
@@ -243,13 +253,13 @@ fun ExportFramesScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 184.dp).coerceAtLeast(140.dp)
+            val previewMaxHeight = (maxHeight - 208.dp).coerceAtLeast(120.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 20.dp)
                     .padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (picked == null) {
                     PickFileCard(
@@ -290,30 +300,12 @@ fun ExportFramesScreen(
                                 )
                             }
                         }
-                        Surface(
-                            onClick = { picker.launch(arrayOf("video/*")) },
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(4.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Text(
-                                text = "换视频",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                            )
-                        }
                     }
 
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(106.dp),
+                            .height(112.dp),
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -321,7 +313,7 @@ fun ExportFramesScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
                         ) {
                             Row(
                                 modifier = Modifier
@@ -338,11 +330,12 @@ fun ExportFramesScreen(
                                 Spacer(Modifier.weight(1f))
                                 Text(
                                     text = "共 ${formatTime(videoMeta.durationMs)}",
-                                    fontSize = 11.sp,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(6.dp))
                             ScrubFilmstrip(
                                 frames = filmstripFrames,
                                 durationMs = videoMeta.durationMs,
@@ -358,37 +351,26 @@ fun ExportFramesScreen(
                         }
                     }
 
-                    Surface(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            .height(60.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            GifTabButton(
-                                label = "PNG",
-                                selected = png,
-                                onClick = { png = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(36.dp),
-                            )
-                            GifTabButton(
-                                label = "JPG",
-                                selected = !png,
-                                onClick = { png = false },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(36.dp),
-                            )
-                        }
+                        ExportFormatOption(
+                            title = "PNG",
+                            subtitle = "无损，文件较大",
+                            selected = png,
+                            onClick = { png = true },
+                            modifier = Modifier.weight(1f),
+                        )
+                        ExportFormatOption(
+                            title = "JPG",
+                            subtitle = "体积小，适合分享",
+                            selected = !png,
+                            onClick = { png = false },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 } else if (picked != null) {
                     Text(

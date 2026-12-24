@@ -182,7 +182,7 @@ fun VideoToGifScreen(
         } catch (t: Throwable) {
             result = UiResult("读取视频失败：${t.describe()}", true)
         }
-        filmstripFrames = runCatching { generateFilmstrip(context, file, 12) }.getOrDefault(emptyList())
+        filmstripFrames = runCatching { generateFilmstrip(context, file, 8) }.getOrDefault(emptyList())
     }
 
     DisposableEffect(Unit) {
@@ -269,14 +269,14 @@ fun VideoToGifScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            val previewMaxHeight = (maxHeight - 252.dp).coerceAtLeast(120.dp)
-            val panelHeight = 106.dp
+            val previewMaxHeight = (maxHeight - 268.dp).coerceAtLeast(120.dp)
+            val panelHeight = 112.dp
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 20.dp)
                     .padding(top = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (pickedFile == null) {
                     PickFileCard(
@@ -387,7 +387,7 @@ fun VideoToGifScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -441,11 +441,12 @@ fun VideoToGifScreen(
                                         Spacer(Modifier.weight(1f))
                                         Text(
                                             text = "${formatSeconds(endMs - startMs)} s",
-                                            fontSize = 11.sp,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(6.dp))
                                     RangeFilmstrip(
                                         frames = filmstripFrames,
                                         durationMs = totalMs,
@@ -764,7 +765,7 @@ private fun TimeAdjustCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(

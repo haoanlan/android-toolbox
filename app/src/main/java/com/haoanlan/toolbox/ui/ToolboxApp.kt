@@ -317,8 +317,8 @@ private fun ToolDetailScreen(
     tool: Tool,
     onBack: () -> Unit,
 ) {
-    var gifHasVideo by remember(tool.id) { mutableStateOf(false) }
-    var gifReplaceToken by remember(tool.id) { mutableIntStateOf(0) }
+    var detailHasVideo by remember(tool.id) { mutableStateOf(false) }
+    var detailReplaceToken by remember(tool.id) { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier
@@ -350,9 +350,9 @@ private fun ToolDetailScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (tool.id == "video_to_gif" && gifHasVideo) {
+            if ((tool.id == "video_to_gif" || tool.id == "export_frames") && detailHasVideo) {
                 Surface(
-                    onClick = { gifReplaceToken += 1 },
+                    onClick = { detailReplaceToken += 1 },
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -370,12 +370,17 @@ private fun ToolDetailScreen(
         when (tool.id) {
             "douyin" -> DouyinDownloadScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "extract_audio" -> ExtractAudioScreen(tool, Modifier.weight(1f).fillMaxWidth())
-            "export_frames" -> ExportFramesScreen(tool, Modifier.weight(1f).fillMaxWidth())
+            "export_frames" -> ExportFramesScreen(
+                tool = tool,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                replaceToken = detailReplaceToken,
+                onPickedStateChange = { detailHasVideo = it },
+            )
             "video_to_gif" -> VideoToGifScreen(
                 tool = tool,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                replaceToken = gifReplaceToken,
-                onPickedStateChange = { gifHasVideo = it },
+                replaceToken = detailReplaceToken,
+                onPickedStateChange = { detailHasVideo = it },
             )
             "gif_to_video" -> GifToVideoScreen(tool, Modifier.weight(1f).fillMaxWidth())
             else -> Box(
