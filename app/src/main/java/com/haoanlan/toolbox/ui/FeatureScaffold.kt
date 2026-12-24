@@ -39,6 +39,7 @@ import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
@@ -135,7 +136,7 @@ fun ResultDialog(
     result: UiResult?,
     onDismiss: () -> Unit,
 ) {
-    val current = result ?: return
+    val current = result ?: UiResult("", false)
     val raw = current.text
     val splitAt = raw.indexOf('：')
     val headline = if (splitAt > 0) raw.substring(0, splitAt) else raw
@@ -143,15 +144,16 @@ fun ResultDialog(
     val summary = if (detail.isNullOrBlank()) headline else "$headline\n$detail"
 
     WindowDialog(
-        show = true,
+        show = result != null,
         title = if (current.error) "操作失败" else "操作完成",
         summary = summary,
         onDismissRequest = onDismiss,
         onDismissFinished = onDismiss,
     ) {
         val colors = MiuixTheme.colorScheme
+        val dismiss = LocalDismissState.current
         Button(
-            onClick = onDismiss,
+            onClick = { dismiss?.invoke() ?: onDismiss() },
             modifier = Modifier.fillMaxWidth(),
             colors = if (current.error) {
                 ButtonDefaults.buttonColors(

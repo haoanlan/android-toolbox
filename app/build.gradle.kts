@@ -11,8 +11,8 @@ android {
         applicationId = "com.haoanlan.toolbox"
         minSdk = 33
         targetSdk = 35
-        versionCode = 51
-        versionName = "0.17.0-miuix6"
+        versionCode = 52
+        versionName = "0.17.0-miuix7"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -91,6 +91,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-glass-android:0.9.5-rc06")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc06")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.9")

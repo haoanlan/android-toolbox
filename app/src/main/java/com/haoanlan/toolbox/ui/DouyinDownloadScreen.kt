@@ -86,13 +86,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 
 @Composable
 fun DouyinDownloadScreen(
     tool: Tool,
     modifier: Modifier = Modifier,
+    resetToken: Int = 0,
+    onResetAvailableChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -108,6 +109,19 @@ fun DouyinDownloadScreen(
     var selectedImage by remember { mutableStateOf(0) }
     var showInput by rememberSaveable { mutableStateOf(true) }
     val busy = parsing || downloading
+
+    LaunchedEffect(resetToken) {
+        if (resetToken > 0) {
+            showInput = true
+            media = null
+            playing = false
+            selectedImage = 0
+            result = null
+        }
+    }
+    LaunchedEffect(media != null) {
+        onResetAvailableChange(media != null)
+    }
 
     fun startDownload(
         actionKey: String,
@@ -228,18 +242,6 @@ fun DouyinDownloadScreen(
                             fontWeight = FontWeight.Medium,
                             color = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            text = "重新解析",
-                            onClick = {
-                                showInput = true
-                                media = null
-                                playing = false
-                                selectedImage = 0
-                                result = null
-                            },
-                            minHeight = 32.dp,
-                            insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
                 }

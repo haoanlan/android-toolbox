@@ -165,11 +165,11 @@ private fun ToolboxApp(
             targetState = selected,
             transitionSpec = {
                 if (targetState != null) {
-                    (fadeIn(tween(240)) + slideInHorizontally(tween(300)) { it / 8 }) togetherWith
-                        fadeOut(tween(160))
+                    (slideInHorizontally(tween(300)) { it } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(300)) { -it / 4 } + fadeOut(tween(180)))
                 } else {
-                    fadeIn(tween(240)) togetherWith
-                        (fadeOut(tween(180)) + slideOutHorizontally(tween(280)) { it / 8 })
+                    (slideInHorizontally(tween(300)) { -it / 4 } + fadeIn(tween(180))) togetherWith
+                        (slideOutHorizontally(tween(300)) { it } + fadeOut(tween(180)))
                 }
             },
             label = "detail",
@@ -177,49 +177,15 @@ private fun ToolboxApp(
             if (tool != null) {
                 ToolDetailScreen(tool = tool, onBack = { selectedId = null })
             } else {
-                AnimatedContent(
-                    targetState = tabIndex,
-                    transitionSpec = {
-                        val forward = targetState > initialState
-                        (slideInHorizontally(tween(280)) { width ->
-                            if (forward) width / 12 else -width / 12
-                        } + fadeIn(tween(240))) togetherWith
-                            (slideOutHorizontally(tween(280)) { width ->
-                                if (forward) -width / 12 else width / 12
-                            } + fadeOut(tween(180)))
-                    },
-                    label = "tabs",
-                ) { tab ->
-                    stateHolder.SaveableStateProvider(tab) {
-                        when (tab) {
-                            0 -> VideoToolsScreen(
-                                onOpen = { selectedId = it.id },
-                                backdrop = backdrop,
-                                selectedTab = tab,
-                                onSelectTab = { tabIndex = it },
-                                darkTheme = darkTheme,
-                                onToggleTheme = onToggleTheme,
-                            )
-                            1 -> GifToolsScreen(
-                                onOpen = { selectedId = it.id },
-                                backdrop = backdrop,
-                                selectedTab = tab,
-                                onSelectTab = { tabIndex = it },
-                                darkTheme = darkTheme,
-                                onToggleTheme = onToggleTheme,
-                            )
-                            else -> SettingsScreen(
-                                themeMode = themeMode,
-                                onThemeModeChange = onThemeModeChange,
-                                backdrop = backdrop,
-                                selectedTab = tab,
-                                onSelectTab = { tabIndex = it },
-                                darkTheme = darkTheme,
-                                onToggleTheme = onToggleTheme,
-                            )
-                        }
-                    }
-                }
+                ToolboxHome(
+                    tabIndex = tabIndex,
+                    onTabSelected = { tabIndex = it },
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    darkTheme = darkTheme,
+                    onToggleTheme = onToggleTheme,
+                    onOpen = { selectedId = it.id },
+                )
             }
         }
     }
@@ -232,47 +198,81 @@ private fun ToolDetailScreen(
 ) {
     var detailHasVideo by remember(tool.id) { mutableStateOf(false) }
     var detailReplaceToken by remember(tool.id) { mutableIntStateOf(0) }
+    var douyinResetAvailable by remember(tool.id) { mutableStateOf(false) }
+    var douyinResetToken by remember(tool.id) { mutableIntStateOf(0) }
+    val backdrop = rememberLayerBackdrop()
+    val colors = MiuixTheme.colorScheme
+    val backIcon = MiuixIcons.Symbol.ChevronBackward.toImageVector()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface)
-            .navigationBarsPadding(),
-    ) {
-        val colors = MiuixTheme.colorScheme
-        SmallTopAppBar(
-            title = tool.title,
-            color = Color.Transparent,
-            titleColor = colors.onSurface,
-            navigationIcon = {
-                MiuixIconButton(onClick = onBack) {
-                    Image(
-                        painter = painterResource(TablerOutline.drawable.tabler_ic_arrow_left_outline),
-                        contentDescription = "返回",
-                        colorFilter = ColorFilter.tint(colors.onSurface),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            },
-            actions = {
-                if ((tool.id == "video_to_gif" || tool.id == "export_frames") && detailHasVideo) {
-                    MiuixButton(
-                        onClick = { detailReplaceToken += 1 },
-                        colors = ButtonDefaults.buttonColors(
-                            color = colors.tertiaryContainer,
-                            contentColor = colors.onTertiaryContainer,
-                        ),
-                        minHeight = 36.dp,
-                        insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(text = "换视频", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Scaffold(
+        containerColor = MiuixTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            GlassTopAppBar(
+                title = tool.title,
+                expandable = false,
+                backdrop = backdrop,
+                isContentScrolled = true,
+                navigationIcon = {
+                    GlassIconButton(onClick = onBack) {
+                        Image(
+                            imageVector = backIcon,
+                            contentDescription = "返回",
+                            colorFilter = ColorFilter.tint(colors.onSurface),
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
-                }
-            },
-        )
-
+                },
+                actions = {
+                    if ((tool.id == "video_to_gif" || tool.id == "export_frames") && detailHasVideo) {
+                        MiuixButton(
+                            onClick = { detailReplaceToken += 1 },
+                            colors = ButtonDefaults.buttonColors(
+                                color = colors.tertiaryContainer,
+                                contentColor = colors.onTertiaryContainer,
+                            ),
+                            minHeight = 36.dp,
+                            insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(text = "换视频", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (tool.id == "douyin" && douyinResetAvailable) {
+                        MiuixButton(
+                            onClick = { douyinResetToken += 1 },
+                            colors = ButtonDefaults.buttonColors(
+                                color = colors.tertiaryContainer,
+                                contentColor = colors.onTertiaryContainer,
+                            ),
+                            minHeight = 36.dp,
+                            insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(text = "重新解析", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                },
+            )
+        },
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(MiuixTheme.colorScheme.surface),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = paddingValues.calculateTopPadding())
+                    .navigationBarsPadding(),
+            ) {
         when (tool.id) {
-            "douyin" -> DouyinDownloadScreen(tool, Modifier.weight(1f).fillMaxWidth())
+            "douyin" -> DouyinDownloadScreen(
+                tool = tool,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                resetToken = douyinResetToken,
+                onResetAvailableChange = { douyinResetAvailable = it },
+            )
             "extract_audio" -> ExtractAudioScreen(tool, Modifier.weight(1f).fillMaxWidth())
             "export_frames" -> ExportFramesScreen(
                 tool = tool,
@@ -353,6 +353,8 @@ private fun ToolDetailScreen(
                         )
                     }
                 }
+            }
+        }
             }
         }
     }
