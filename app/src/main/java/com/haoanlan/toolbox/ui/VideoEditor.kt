@@ -227,9 +227,10 @@ fun VideoPlayerBox(
     cropCenterX: Float = 0.5f,
     cropCenterY: Float = 0.5f,
     onCropChange: (Float, Float, Float) -> Unit = { _, _, _ -> },
+    maxHeight: Dp = 260.dp,
     modifier: Modifier = Modifier,
 ) {
-    VideoPreviewBox(aspectRatio = aspectRatio, modifier = modifier) {
+    VideoPreviewBox(aspectRatio = aspectRatio, modifier = modifier, maxHeight = maxHeight) {
         VideoPreviewPlayer(
             uri = uri,
             playing = playing,
@@ -498,8 +499,6 @@ fun RangeFilmstrip(
     )
     val positionFraction = clampedPosition.toFloat().div(duration).coerceIn(0f, 1f)
     val accent = MaterialTheme.colorScheme.primary
-    var widthPx by remember { mutableStateOf(0f) }
-    val handleWidthPx = with(LocalDensity.current) { 28.dp.toPx() }
 
     val startNow by rememberUpdatedState(startMs)
     val endNow by rememberUpdatedState(endMs)
@@ -508,14 +507,14 @@ fun RangeFilmstrip(
     val onEndNow by rememberUpdatedState(onEndChange)
     val onPositionNow by rememberUpdatedState(onPositionChange)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
             .clip(RoundedCornerShape(13.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .onSizeChanged { widthPx = it.width.toFloat() }
-            .pointerInput(durationMs, widthPx) {
+            .pointerInput(durationMs) {
+                val widthPx = size.width.toFloat()
                 var activeHandle = 0
                 var baseStart = 0L
                 var baseEnd = 0L
@@ -586,6 +585,9 @@ fun RangeFilmstrip(
                 )
             },
     ) {
+        val widthPx = constraints.maxWidth.toFloat()
+        val handleOuterPx = with(LocalDensity.current) { 28.dp.toPx() }
+        val pillHalfPx = with(LocalDensity.current) { 6.dp.toPx() }
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
@@ -662,9 +664,11 @@ fun RangeFilmstrip(
             )
         }
 
-        val maxHandleX = (widthPx - handleWidthPx).coerceAtLeast(0f)
-        val startHandleX = (startFraction * widthPx - handleWidthPx / 2f).coerceIn(0f, maxHandleX)
-        val endHandleX = (endFraction * widthPx - handleWidthPx / 2f).coerceIn(0f, maxHandleX)
+        val maxPillCenter = (widthPx - pillHalfPx).coerceAtLeast(pillHalfPx)
+        val startHandleX = (startFraction * widthPx).coerceIn(pillHalfPx, maxPillCenter) -
+            handleOuterPx / 2f
+        val endHandleX = (endFraction * widthPx).coerceIn(pillHalfPx, maxPillCenter) -
+            handleOuterPx / 2f
         RangeHandle(
             modifier = Modifier.offset { IntOffset(startHandleX.roundToInt(), 0) },
         )
@@ -687,7 +691,7 @@ private fun RangeHandle(
         Box(
             modifier = Modifier
                 .width(12.dp)
-                .height(44.dp)
+                .height(38.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .background(Color.White),
             contentAlignment = Alignment.Center,
@@ -695,7 +699,7 @@ private fun RangeHandle(
             Box(
                 modifier = Modifier
                     .width(2.dp)
-                    .height(18.dp)
+                    .height(16.dp)
                     .clip(RoundedCornerShape(1.dp))
                     .background(MaterialTheme.colorScheme.primary),
             )
@@ -746,6 +750,15 @@ fun formatTime(ms: Long): String {
     val seconds = (tenthsTotal / 10) % 60
     val tenths = tenthsTotal % 10
     return "%02d:%02d.%d".format(minutes, seconds, tenths)
+}
+
+fun formatTimeMs(ms: Long): String {
+    val safe = ms.coerceAtLeast(0L)
+    val totalSeconds = safe / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    val millis = safe % 1000
+    return "%02d:%02d.%03d".format(minutes, seconds, millis)
 }
 
 fun formatSeconds(ms: Long): String {
