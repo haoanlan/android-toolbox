@@ -622,7 +622,7 @@ fun RangeFilmstrip(
             .fillMaxWidth()
             .height(64.dp)
             .pointerInput(durationMs) {
-                val insetPx = 11.dp.toPx()
+                val insetPx = 6.dp.toPx()
                 val contentWidthPx = (size.width.toFloat() - insetPx * 2f).coerceAtLeast(1f)
                 val edgeSnapPx = 18.dp.toPx()
                 var activeHandle = 0
@@ -704,15 +704,14 @@ fun RangeFilmstrip(
             },
     ) {
         val totalWidthPx = constraints.maxWidth.toFloat()
-        val gutterPx = with(LocalDensity.current) { 11.dp.toPx() }
+        val gutterPx = with(LocalDensity.current) { 6.dp.toPx() }
         val handlePx = with(LocalDensity.current) { 10.dp.toPx() }
-        val gapPx = with(LocalDensity.current) { 1.dp.toPx() }
         val contentWidthPx = (totalWidthPx - gutterPx * 2f).coerceAtLeast(1f)
 
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .padding(horizontal = 11.dp),
+                .padding(horizontal = 6.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -801,8 +800,8 @@ fun RangeFilmstrip(
 
         val startEdgePx = gutterPx + startFraction.coerceIn(0f, 1f) * contentWidthPx
         val endEdgePx = gutterPx + endFraction.coerceIn(0f, 1f) * contentWidthPx
-        val startHandleX = startEdgePx - gapPx - handlePx
-        val endHandleX = endEdgePx + gapPx
+        val startHandleX = startEdgePx - handlePx / 2f
+        val endHandleX = endEdgePx - handlePx / 2f
         RangeHandle(
             modifier = Modifier.offset { IntOffset(startHandleX.roundToInt(), 0) },
         )
