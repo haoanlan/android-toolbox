@@ -8,6 +8,9 @@ import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -446,6 +449,102 @@ private fun CropOverlay(
 }
 
 @Composable
+fun ScrubFilmstrip(
+    frames: List<ImageBitmap>,
+    durationMs: Long,
+    positionMs: Long,
+    onPositionChange: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val duration = durationMs.coerceAtLeast(1L)
+    val fraction = positionMs.coerceIn(0L, duration).toFloat() / duration
+    val durationNow by rememberUpdatedState(duration)
+    val onPositionNow by rememberUpdatedState(onPositionChange)
+    val accent = MaterialTheme.colorScheme.primary
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(62.dp)
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(13.dp),
+            )
+            .pointerInput(durationMs) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val totalWidth = size.width.toFloat().coerceAtLeast(1f)
+                    fun msAt(x: Float): Long {
+                        val f = (x / totalWidth).coerceIn(0f, 1f)
+                        return (f * durationNow).roundToLong()
+                            .coerceIn(0L, (durationNow - 1L).coerceAtLeast(0L))
+                    }
+                    down.consume()
+                    onPositionNow(msAt(down.position.x))
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        change.consume()
+                        if (!change.pressed) break
+                        onPositionNow(msAt(change.position.x))
+                    }
+                }
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(13.dp)),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                if (frames.isEmpty()) {
+                    Box(Modifier.fillMaxSize())
+                } else {
+                    frames.forEach { frame ->
+                        Image(
+                            bitmap = frame,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                }
+            }
+            Canvas(Modifier.matchParentSize()) {
+                val x = size.width * fraction.coerceIn(0f, 1f)
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.35f),
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 4.dp.toPx(),
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(x, 0f),
+                    end = Offset(x, size.height),
+                    strokeWidth = 2.dp.toPx(),
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 5.dp.toPx(),
+                    center = Offset(x, 8.dp.toPx()),
+                )
+                drawCircle(
+                    color = accent,
+                    radius = 2.dp.toPx(),
+                    center = Offset(x, 8.dp.toPx()),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun Filmstrip(
     picked: MediaFiles.PickedFile?,
     modifier: Modifier = Modifier,
@@ -518,7 +617,7 @@ fun RangeFilmstrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(62.dp)
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(13.dp),
@@ -714,7 +813,12 @@ private fun RangeHandle(
                 .width(12.dp)
                 .height(38.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color.White),
+                .background(Color.White)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(6.dp),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Box(

@@ -103,6 +103,8 @@ private fun ensureGifName(raw: String): String {
 fun VideoToGifScreen(
     tool: Tool,
     modifier: Modifier = Modifier,
+    replaceToken: Int = 0,
+    onPickedStateChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -151,6 +153,14 @@ fun VideoToGifScreen(
             showSheet = false
             result = null
         }
+    }
+
+    LaunchedEffect(replaceToken) {
+        if (replaceToken > 0) picker.launch(arrayOf("video/*"))
+    }
+
+    LaunchedEffect(picked != null) {
+        onPickedStateChange(picked != null)
     }
 
     LaunchedEffect(picked?.uri) {
@@ -309,24 +319,6 @@ fun VideoToGifScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        Surface(
-                            onClick = { picker.launch(arrayOf("video/*")) },
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(4.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Text(
-                                text = "换视频",
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                            )
-                        }
                     }
 
                     val totalMs = info.durationMs
@@ -395,12 +387,12 @@ fun VideoToGifScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(36.dp),
+                                            .height(32.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Surface(
@@ -416,10 +408,10 @@ fun VideoToGifScreen(
                                                     }
                                                 }
                                             },
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(11.dp),
                                             color = MaterialTheme.colorScheme.primary,
                                             contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(34.dp),
+                                            modifier = Modifier.size(32.dp),
                                         ) {
                                             Box(
                                                 modifier = Modifier.fillMaxSize(),
@@ -435,14 +427,14 @@ fun VideoToGifScreen(
                                                     ),
                                                     contentDescription = if (playing) "暂停" else "播放",
                                                     colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
-                                                    modifier = Modifier.size(17.dp),
+                                                    modifier = Modifier.size(16.dp),
                                                 )
                                             }
                                         }
                                         Spacer(Modifier.width(8.dp))
                                         Text(
                                             text = formatTimeMs(positionMs),
-                                            fontSize = 14.sp,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
@@ -472,17 +464,22 @@ fun VideoToGifScreen(
                                 }
                             }
                         } else {
-                            AspectRatioRow(
-                                selectedKey = ratioKey,
-                                onSelect = { newKey ->
-                                    if (newKey != ratioKey) {
-                                        ratioKey = newKey
-                                        cropScale = 1f
-                                        cropCenterX = 0.5f
-                                        cropCenterY = 0.5f
-                                    }
-                                },
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                AspectRatioRow(
+                                    selectedKey = ratioKey,
+                                    onSelect = { newKey ->
+                                        if (newKey != ratioKey) {
+                                            ratioKey = newKey
+                                            cropScale = 1f
+                                            cropCenterX = 0.5f
+                                            cropCenterY = 0.5f
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -718,7 +715,7 @@ fun VideoToGifScreen(
 }
 
 @Composable
-private fun GifTabButton(
+internal fun GifTabButton(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,

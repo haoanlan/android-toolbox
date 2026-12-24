@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -165,6 +166,7 @@ fun ExportFramesScreen(
     var positionMs by remember { mutableStateOf(0L) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
+    var filmstripFrames by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
     var png by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<UiResult?>(null) }
@@ -184,14 +186,20 @@ fun ExportFramesScreen(
             meta = null
             positionMs = 0L
             preview = null
+            filmstripFrames = emptyList()
             result = null
         }
     }
 
     LaunchedEffect(picked?.uri) {
-        val file = picked ?: return@LaunchedEffect
+        val file = picked
+        if (file == null) {
+            filmstripFrames = emptyList()
+            return@LaunchedEffect
+        }
         retrieverState.value?.release()
         retrieverState.value = null
+        filmstripFrames = emptyList()
         try {
             meta = loadVideoMeta(context, file)
             retrieverState.value = withContext(Dispatchers.IO) {
@@ -202,6 +210,7 @@ fun ExportFramesScreen(
         } catch (t: Throwable) {
             result = UiResult("读取视频失败：${t.describe()}", true)
         }
+        filmstripFrames = runCatching { generateFilmstrip(context, file, 12) }.getOrDefault(emptyList())
     }
 
     val frameRetriever = retrieverState.value
@@ -229,96 +238,168 @@ fun ExportFramesScreen(
     Column(
         modifier = modifier.fillMaxSize(),
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 10.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .fillMaxWidth(),
         ) {
-            PickFileCard(
-                title = if (picked == null) "选择视频文件" else "重新选择视频",
-                subtitle = "MP4 / MOV / MKV 等",
-                fileName = picked?.name,
-                onClick = { picker.launch(arrayOf("video/*")) },
-            )
-
-            val videoMeta = meta
-            if (picked != null && videoMeta != null) {
-                VideoPreviewBox(
-                    aspectRatio = videoMeta.displayWidth.toFloat() / videoMeta.displayHeight.toFloat(),
-                ) {
-                    val frame = preview
-                    if (frame != null) {
-                        Image(
-                            bitmap = frame,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
-                    if (frame == null && previewLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(26.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = formatTime(positionMs),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "共 ${formatTime(videoMeta.durationMs)}",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Slider(
-                value = positionMs.toFloat(),
-                onValueChange = { value ->
-                    positionMs = value.toLong().coerceIn(
-                        0L,
-                        (videoMeta.durationMs - 1).coerceAtLeast(0L),
-                    )
-                },
-                valueRange = 0f..videoMeta.durationMs.coerceAtLeast(1L).toFloat(),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Filmstrip(picked = picked)
-            Text(
-                text = "导出格式",
-                fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            val previewMaxHeight = (maxHeight - 184.dp).coerceAtLeast(140.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ExportFormatOption(
-                    title = "PNG",
-                    subtitle = "无损，文件较大",
-                    selected = png,
-                    onClick = { png = true },
-                    modifier = Modifier.weight(1f),
-                )
-                ExportFormatOption(
-                    title = "JPG",
-                    subtitle = "体积小，适合分享",
-                    selected = !png,
-                    onClick = { png = false },
-                    modifier = Modifier.weight(1f),
-                )
-            }
+                if (picked == null) {
+                    PickFileCard(
+                        title = "选择视频文件",
+                        subtitle = "",
+                        fileName = null,
+                        onClick = { picker.launch(arrayOf("video/*")) },
+                    )
+                }
+
+                val videoMeta = meta
+                if (picked != null && videoMeta != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(previewMaxHeight),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        VideoPreviewBox(
+                            aspectRatio = videoMeta.displayWidth.toFloat() / videoMeta.displayHeight.toFloat(),
+                            maxHeight = previewMaxHeight,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            val frame = preview
+                            if (frame != null) {
+                                Image(
+                                    bitmap = frame,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit,
+                                )
+                            }
+                            if (frame == null && previewLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(26.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = { picker.launch(arrayOf("video/*")) },
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(4.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Text(
+                                text = "换视频",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(106.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(32.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = formatTimeMs(positionMs),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    text = "共 ${formatTime(videoMeta.durationMs)}",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            ScrubFilmstrip(
+                                frames = filmstripFrames,
+                                durationMs = videoMeta.durationMs,
+                                positionMs = positionMs,
+                                onPositionChange = { value ->
+                                    positionMs = value.coerceIn(
+                                        0L,
+                                        (videoMeta.durationMs - 1).coerceAtLeast(0L),
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GifTabButton(
+                                label = "PNG",
+                                selected = png,
+                                onClick = { png = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp),
+                            )
+                            GifTabButton(
+                                label = "JPG",
+                                selected = !png,
+                                onClick = { png = false },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp),
+                            )
+                        }
+                    }
+                } else if (picked != null) {
+                    Text(
+                        text = "正在读取视频信息…",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
+
         if (picked != null && meta != null) {
             Box(
                 modifier = Modifier
