@@ -29,16 +29,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -77,7 +73,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.FloatingNavigationBarItem
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -90,6 +85,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.basic.Surface
 
 @Composable
 fun ToolboxRoot() {
@@ -143,7 +139,6 @@ fun ToolboxRoot() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ToolboxApp(
     darkTheme: Boolean,
@@ -187,66 +182,61 @@ private fun ToolboxApp(
         if (tool != null) {
             ToolDetailScreen(tool = tool, onBack = { selectedId = null })
         } else {
-            MiuixScaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = Color.Transparent,
-                bottomBar = {
-                    ToolboxBottomBar(
-                        selectedIndex = tabIndex,
-                        onSelect = { tabIndex = it },
-                    )
-                },
-            ) { innerPadding ->
+            Box(modifier = Modifier.fillMaxSize()) {
                 val topInset = 52.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                val bottomInset = 92.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = innerPadding.calculateBottomPadding()),
+                        .layerBackdrop(backdrop),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .layerBackdrop(backdrop),
-                    ) {
-                        AnimatedContent(
-                            targetState = tabIndex,
-                            transitionSpec = {
-                                val forward = targetState > initialState
-                                (slideInHorizontally(tween(280)) { width ->
-                                    if (forward) width / 12 else -width / 12
-                                } + fadeIn(tween(240))) togetherWith
-                                    (slideOutHorizontally(tween(280)) { width ->
-                                        if (forward) -width / 12 else width / 12
-                                    } + fadeOut(tween(180)))
-                            },
-                            label = "tabs",
-                        ) { tab ->
-                            stateHolder.SaveableStateProvider(tab) {
-                                when (tab) {
-                                    0 -> VideoToolsScreen(
-                                        onOpen = { selectedId = it.id },
-                                        topInset = topInset,
-                                    )
-                                    1 -> GifToolsScreen(
-                                        onOpen = { selectedId = it.id },
-                                        topInset = topInset,
-                                    )
-                                    else -> SettingsScreen(
-                                        themeMode = themeMode,
-                                        onThemeModeChange = onThemeModeChange,
-                                        topInset = topInset,
-                                    )
-                                }
+                    AnimatedContent(
+                        targetState = tabIndex,
+                        transitionSpec = {
+                            val forward = targetState > initialState
+                            (slideInHorizontally(tween(280)) { width ->
+                                if (forward) width / 12 else -width / 12
+                            } + fadeIn(tween(240))) togetherWith
+                                (slideOutHorizontally(tween(280)) { width ->
+                                    if (forward) -width / 12 else width / 12
+                                } + fadeOut(tween(180)))
+                        },
+                        label = "tabs",
+                    ) { tab ->
+                        stateHolder.SaveableStateProvider(tab) {
+                            when (tab) {
+                                0 -> VideoToolsScreen(
+                                    onOpen = { selectedId = it.id },
+                                    topInset = topInset,
+                                    bottomInset = bottomInset,
+                                )
+                                1 -> GifToolsScreen(
+                                    onOpen = { selectedId = it.id },
+                                    topInset = topInset,
+                                    bottomInset = bottomInset,
+                                )
+                                else -> SettingsScreen(
+                                    themeMode = themeMode,
+                                    onThemeModeChange = onThemeModeChange,
+                                    topInset = topInset,
+                                    bottomInset = bottomInset,
+                                )
                             }
                         }
                     }
-                    ToolboxTopBar(
-                        backdrop = backdrop,
-                        darkTheme = darkTheme,
-                        onToggleTheme = onToggleTheme,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter),
+                }
+                ToolboxTopBar(
+                    backdrop = backdrop,
+                    darkTheme = darkTheme,
+                    onToggleTheme = onToggleTheme,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter),
+                )
+                Box(modifier = Modifier.align(Alignment.BottomCenter)) {
+                    ToolboxBottomBar(
+                        selectedIndex = tabIndex,
+                        onSelect = { tabIndex = it },
                     )
                 }
             }
@@ -447,24 +437,24 @@ private fun ToolDetailScreen(
                         text = tool.title,
                         fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = tool.summary,
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(26.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .background(MiuixTheme.colorScheme.surfaceContainer)
                             .border(
                                 width = 1.dp,
-                                color = MaterialTheme.colorScheme.outlineVariant,
+                                color = MiuixTheme.colorScheme.dividerLine,
                                 shape = RoundedCornerShape(14.dp),
                             )
                             .padding(horizontal = 16.dp, vertical = 11.dp),
@@ -472,7 +462,7 @@ private fun ToolDetailScreen(
                         Text(
                             text = "功能界面还没接入，下一步实现。",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                 }

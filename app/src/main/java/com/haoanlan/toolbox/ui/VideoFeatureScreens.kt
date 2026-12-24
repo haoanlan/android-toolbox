@@ -26,11 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +57,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 
 @Composable
 fun ExtractAudioScreen(
@@ -86,7 +87,7 @@ fun ExtractAudioScreen(
             text = tool.summary,
             fontSize = 13.sp,
             lineHeight = 19.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         PickFileCard(
             title = "选择视频文件",
@@ -295,9 +296,12 @@ fun ExportFramesScreen(
                             }
                             if (frame == null && previewLoading) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.size(26.dp),
-                                    color = Color.White,
+                                    size = 26.dp,
                                     strokeWidth = 2.dp,
+                                    colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                                        foregroundColor = Color.White,
+                                        backgroundColor = Color.Transparent,
+                                    ),
                                 )
                             }
                         }
@@ -308,8 +312,8 @@ fun ExportFramesScreen(
                             .fillMaxWidth()
                             .height(112.dp),
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        color = MiuixTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
                     ) {
                         Column(
                             modifier = Modifier
@@ -326,13 +330,13 @@ fun ExportFramesScreen(
                                     text = formatTimeMs(positionMs),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = MiuixTheme.colorScheme.onSurface,
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 ) {
                                     Text(
                                         text = "共 ${formatTime(videoMeta.durationMs)}",
@@ -385,7 +389,7 @@ fun ExportFramesScreen(
                     Text(
                         text = "正在读取视频信息…",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
@@ -395,7 +399,7 @@ fun ExportFramesScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MiuixTheme.colorScheme.background)
                     .padding(horizontal = 20.dp)
                     .padding(top = 10.dp, bottom = 14.dp),
             ) {
@@ -436,22 +440,22 @@ private fun ExportFormatOption(
     modifier: Modifier = Modifier,
 ) {
     val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        MiuixTheme.colorScheme.onTertiaryContainer
     } else {
-        MaterialTheme.colorScheme.onSurface
+        MiuixTheme.colorScheme.onSurface
     }
     Surface(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MiuixTheme.colorScheme.tertiaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MiuixTheme.colorScheme.surfaceContainer
         },
         border = BorderStroke(
             1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+            if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.dividerLine,
         ),
     ) {
         Row(
@@ -473,9 +477,9 @@ private fun ExportFormatOption(
                     .border(
                         width = 1.5.dp,
                         color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MiuixTheme.colorScheme.onTertiaryContainer
                         } else {
-                            MaterialTheme.colorScheme.outline
+                            MiuixTheme.colorScheme.outline
                         },
                         shape = CircleShape,
                     ),
@@ -486,7 +490,7 @@ private fun ExportFormatOption(
                         modifier = Modifier
                             .size(11.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onPrimaryContainer),
+                            .background(MiuixTheme.colorScheme.onTertiaryContainer),
                     )
                 }
             }

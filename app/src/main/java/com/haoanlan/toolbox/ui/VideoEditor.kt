@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +54,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 data class VideoMeta(
     val durationMs: Long,
@@ -272,7 +272,7 @@ fun CropOverlay(
     cropCenterY: Float,
     onCropChange: (Float, Float, Float) -> Unit,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = MiuixTheme.colorScheme.primary
     val scaleNow by rememberUpdatedState(cropScale)
     val centerXNow by rememberUpdatedState(cropCenterX)
     val centerYNow by rememberUpdatedState(cropCenterY)
@@ -460,14 +460,14 @@ fun ScrubFilmstrip(
     val fraction = positionMs.coerceIn(0L, duration).toFloat() / duration
     val durationNow by rememberUpdatedState(duration)
     val onPositionNow by rememberUpdatedState(onPositionChange)
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = MiuixTheme.colorScheme.primary
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(64.dp)
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MiuixTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(13.dp),
             )
             .pointerInput(durationMs) {
@@ -572,7 +572,7 @@ fun Filmstrip(
             .fillMaxWidth()
             .height(56.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .background(MiuixTheme.colorScheme.surfaceContainer),
         horizontalArrangement = Arrangement.spacedBy(1.dp),
     ) {
         if (frames.isEmpty()) {
@@ -612,7 +612,7 @@ fun RangeFilmstrip(
         maxOf(startMs, endMs),
     )
     val positionFraction = clampedPosition.toFloat().div(duration).coerceIn(0f, 1f)
-    val accent = MaterialTheme.colorScheme.primary
+    val accent = MiuixTheme.colorScheme.primary
 
     val startNow by rememberUpdatedState(startMs)
     val endNow by rememberUpdatedState(endMs)
@@ -626,7 +626,7 @@ fun RangeFilmstrip(
             .fillMaxWidth()
             .height(64.dp)
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MiuixTheme.colorScheme.surfaceContainerHigh,
                 shape = RoundedCornerShape(13.dp),
             )
             .pointerInput(durationMs) {
@@ -824,7 +824,7 @@ private fun RangeHandle(
                 .background(Color.White)
                 .border(
                     width = 1.5.dp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                    color = MiuixTheme.colorScheme.primary.copy(alpha = 0.65f),
                     shape = RoundedCornerShape(7.dp),
                 ),
             contentAlignment = Alignment.Center,
@@ -834,7 +834,7 @@ private fun RangeHandle(
                     .width(3.dp)
                     .height(16.dp)
                     .clip(RoundedCornerShape(1.5.dp))
-                    .background(MaterialTheme.colorScheme.primary),
+                    .background(MiuixTheme.colorScheme.primary),
             )
         }
     }

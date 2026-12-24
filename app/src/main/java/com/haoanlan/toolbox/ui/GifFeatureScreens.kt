@@ -39,16 +39,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +79,12 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
 private const val MIN_RANGE_MS = 100L
 private const val TIME_STEP_MS = 100L
@@ -147,7 +143,6 @@ fun VideoToGifScreen(
     var showSheet by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<UiResult?>(null) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -361,8 +356,8 @@ fun VideoToGifScreen(
                             .fillMaxWidth()
                             .height(44.dp),
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        color = MiuixTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
                     ) {
                         Row(
                             modifier = Modifier
@@ -398,8 +393,8 @@ fun VideoToGifScreen(
                             Surface(
                                 modifier = Modifier.fillMaxSize(),
                                 shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                                color = MiuixTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -426,8 +421,8 @@ fun VideoToGifScreen(
                                                 }
                                             },
                                             shape = RoundedCornerShape(10.dp),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            color = MiuixTheme.colorScheme.primary,
+                                            contentColor = MiuixTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(28.dp),
                                         ) {
                                             Box(
@@ -443,7 +438,7 @@ fun VideoToGifScreen(
                                                         },
                                                     ),
                                                     contentDescription = if (playing) "暂停" else "播放",
-                                                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimary),
+                                                    colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onPrimary),
                                                     modifier = Modifier.size(14.dp),
                                                 )
                                             }
@@ -453,13 +448,13 @@ fun VideoToGifScreen(
                                             text = formatTimeMs(positionMs),
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = MiuixTheme.colorScheme.onSurface,
                                         )
                                         Spacer(Modifier.weight(1f))
                                         Surface(
                                             shape = RoundedCornerShape(50),
-                                            color = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            color = MiuixTheme.colorScheme.tertiaryContainer,
+                                            contentColor = MiuixTheme.colorScheme.onTertiaryContainer,
                                         ) {
                                             Text(
                                                 text = "${formatSeconds(endMs - startMs)} s",
@@ -530,7 +525,7 @@ fun VideoToGifScreen(
                     Text(
                         text = "正在读取视频信息…",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
@@ -540,7 +535,7 @@ fun VideoToGifScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .background(MiuixTheme.colorScheme.background)
                     .padding(horizontal = 20.dp)
                     .padding(top = 10.dp, bottom = 14.dp),
             ) {
@@ -586,9 +581,9 @@ fun VideoToGifScreen(
         val durationSec = (endMs - startMs) / 1000.0
         val estimatedFrames = ceil(durationSec * fps).toInt().coerceAtLeast(1)
 
-        ModalBottomSheet(
+        WindowBottomSheet(
+            show = showSheet,
             onDismissRequest = { if (!busy) showSheet = false },
-            sheetState = sheetState,
         ) {
             Column(
                 modifier = Modifier
@@ -598,12 +593,12 @@ fun VideoToGifScreen(
                     .padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
+                TextField(
                     value = filename,
                     onValueChange = { value ->
                         filename = value.replace(Regex("[\\\\/:*?\"<>|]"), "")
                     },
-                    label = { Text("文件名") },
+                    label = "文件名",
                     singleLine = true,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
@@ -617,13 +612,13 @@ fun VideoToGifScreen(
                         Text(
                             text = "分辨率",
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MiuixTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = "$outW × $outH ($percent%)",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MiuixTheme.colorScheme.primary,
                         )
                     }
                     Slider(
@@ -644,13 +639,13 @@ fun VideoToGifScreen(
                         Text(
                             text = "抽帧",
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MiuixTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = "$fps 帧/秒",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MiuixTheme.colorScheme.primary,
                         )
                     }
                     Slider(
@@ -666,13 +661,13 @@ fun VideoToGifScreen(
                 Text(
                     text = "视频时长：${formatSeconds(endMs - startMs)} 秒，约 $estimatedFrames 帧",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
 
                 if (estimatedFrames > 300) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
+                        color = MiuixTheme.colorScheme.errorContainer,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -681,7 +676,7 @@ fun VideoToGifScreen(
                             Image(
                                 painter = painterResource(TablerOutline.drawable.tabler_ic_info_circle_outline),
                                 contentDescription = null,
-                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onErrorContainer),
+                                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onErrorContainer),
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(10.dp))
@@ -689,7 +684,7 @@ fun VideoToGifScreen(
                                 text = "此 GIF 可能较大。建议降低分辨率、时长或帧数。",
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                color = MiuixTheme.colorScheme.onErrorContainer,
                             )
                         }
                     }
@@ -750,14 +745,14 @@ internal fun GifTabButton(
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MiuixTheme.colorScheme.tertiaryContainer
         } else {
             Color.Transparent
         },
         contentColor = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MiuixTheme.colorScheme.onTertiaryContainer
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            MiuixTheme.colorScheme.onSurfaceVariantSummary
         },
     ) {
         Box(
@@ -784,8 +779,8 @@ private fun TimeAdjustCard(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MiuixTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -800,7 +795,7 @@ private fun TimeAdjustCard(
                     modifier = Modifier.weight(1f),
                     fontSize = 10.sp,
                     lineHeight = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 StepButton(text = "−", onClick = onDecrease)
                 Spacer(Modifier.width(4.dp))
@@ -810,7 +805,7 @@ private fun TimeAdjustCard(
                 text = formatTimeMs(valueMs),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MiuixTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
         }
@@ -825,8 +820,8 @@ private fun StepButton(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        color = MiuixTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MiuixTheme.colorScheme.onSurface,
         modifier = Modifier.size(26.dp),
     ) {
         Box(
@@ -860,13 +855,13 @@ private fun AspectRatioRow(
                 onClick = { onSelect(option.key) },
                 shape = RoundedCornerShape(18.dp),
                 color = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    MiuixTheme.colorScheme.tertiaryContainer
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
+                    MiuixTheme.colorScheme.surfaceContainer
                 },
                 border = BorderStroke(
                     1.dp,
-                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.dividerLine,
                 ),
             ) {
                 Text(
@@ -875,9 +870,9 @@ private fun AspectRatioRow(
                     fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (selected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        MiuixTheme.colorScheme.onTertiaryContainer
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
                     },
                 )
             }
@@ -989,10 +984,10 @@ fun ImagesToGifScreen(
                         Surface(
                             onClick = { selectedIndex = index },
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = MiuixTheme.colorScheme.surfaceContainer,
                             border = BorderStroke(
                                 if (selected) 2.dp else 1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.dividerLine,
                             ),
                             modifier = Modifier.size(84.dp),
                         ) {
@@ -1012,7 +1007,7 @@ fun ImagesToGifScreen(
                                     Text(
                                         text = "…",
                                         fontSize = 16.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
                                 }
                             }
@@ -1022,7 +1017,7 @@ fun ImagesToGifScreen(
                             text = "${index + 1}",
                             fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                 }
@@ -1079,8 +1074,8 @@ fun ImagesToGifScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                color = MiuixTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1089,14 +1084,14 @@ fun ImagesToGifScreen(
                     Text(
                         text = "每张停留",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = "${formatSeconds(frameMs.toLong())} s",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
                     Spacer(Modifier.weight(1f))
                     StepButton(
@@ -1148,8 +1143,8 @@ private fun ImageActionChip(
     Surface(
         onClick = { if (enabled) onClick() },
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (enabled) 1f else 0.45f),
-        contentColor = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MiuixTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (enabled) 1f else 0.45f),
+        contentColor = if (enabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
     ) {
         Text(
             text = label,
@@ -1510,8 +1505,8 @@ fun CompressGifScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                color = MiuixTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f)),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1520,7 +1515,7 @@ fun CompressGifScreen(
                     Text(
                         text = "压缩强度",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1580,18 +1575,18 @@ private fun CompressionChip(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MiuixTheme.colorScheme.tertiaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MiuixTheme.colorScheme.surfaceContainerHigh
         },
         contentColor = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MiuixTheme.colorScheme.onTertiaryContainer
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            MiuixTheme.colorScheme.onSurfaceVariantSummary
         },
         border = BorderStroke(
             1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+            if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f),
         ),
     ) {
         Box(
@@ -2178,8 +2173,8 @@ private fun GifEditActionButton(
         enabled = enabled,
         modifier = modifier,
         shape = RoundedCornerShape(14.dp),
-        color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (enabled) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (enabled) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
     ) {
         Box(
             modifier = Modifier
@@ -2201,11 +2196,11 @@ private fun GifOperationChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (selected) MiuixTheme.colorScheme.tertiaryContainer else MiuixTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (selected) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurfaceVariantSummary,
         border = BorderStroke(
             1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+            if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.7f),
         ),
     ) {
         Text(
@@ -2379,13 +2374,13 @@ fun EditGifScreen(
                 Text(
                     text = "${m.width} × ${m.height} · ${m.frames} 帧",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = formatFileSize(fileSize),
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
 
@@ -2497,10 +2492,10 @@ fun EditGifScreen(
                     )
                 }
                 "watermark" -> {
-                    OutlinedTextField(
+                    TextField(
                         value = wmText,
                         onValueChange = { wmText = it },
-                        label = { Text("水印文字") },
+                        label = "水印文字",
                         singleLine = true,
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
@@ -2523,13 +2518,13 @@ fun EditGifScreen(
                             Text(
                                 text = "不透明度",
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
                                 text = "${(wmOpacity * 100).roundToInt()}%",
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MiuixTheme.colorScheme.primary,
                             )
                         }
                         Slider(
@@ -2562,7 +2557,7 @@ fun EditGifScreen(
                     Text(
                         text = "保留帧",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2580,7 +2575,7 @@ fun EditGifScreen(
                     Text(
                         text = "播放速度",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2823,7 +2818,7 @@ fun GifToVideoScreen(
             text = tool.summary,
             fontSize = 13.sp,
             lineHeight = 19.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
         PickFileCard(
             title = "选择 GIF 文件",

@@ -36,10 +36,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun VideoToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp) {
+fun VideoToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp, bottomInset: Dp = 0.dp) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -72,11 +72,11 @@ fun VideoToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp) {
 }
 
 @Composable
-fun GifToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp) {
+fun GifToolsScreen(onOpen: (Tool) -> Unit, topInset: Dp = 0.dp, bottomInset: Dp = 0.dp) {
     val moreTools = gifTools.drop(2)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -128,6 +128,7 @@ fun SettingsScreen(
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
     topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
 ) {
     val uriHandler = LocalUriHandler.current
     val modes = listOf(
@@ -138,7 +139,7 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp + topInset, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
@@ -171,7 +172,7 @@ fun SettingsScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp, vertical = 6.dp),
                     ) {
-                        SettingRow(label = "版本", value = "0.17.0-miuix2")
+                        SettingRow(label = "版本", value = "0.17.0-miuix3")
                         HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine)
                         Row(
                             modifier = Modifier

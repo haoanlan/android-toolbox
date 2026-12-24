@@ -35,16 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +81,13 @@ import com.haoanlan.toolbox.media.DouyinDownloader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 
 @Composable
 fun DouyinDownloadScreen(
@@ -162,9 +159,9 @@ fun DouyinDownloadScreen(
                         text = "先解析，确认预览后再下载。支持无水印视频和图集，图集可下载当前一张或全部。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
-                    OutlinedTextField(
+                    TextField(
                         value = link,
                         onValueChange = { value ->
                             link = value
@@ -174,12 +171,11 @@ fun DouyinDownloadScreen(
                             if (result != null) result = null
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("抖音分享链接") },
-                        placeholder = { Text("粘贴复制好的分享链接") },
+                        label = "抖音分享链接",
                         minLines = 2,
                         maxLines = 4,
                         enabled = !busy,
-                        shape = RoundedCornerShape(20.dp),
+                        cornerRadius = 20.dp,
                     )
                     PrimaryActionButton(
                         text = "解析",
@@ -211,8 +207,8 @@ fun DouyinDownloadScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = MiuixTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
                 ) {
                     Row(
                         modifier = Modifier
@@ -223,7 +219,7 @@ fun DouyinDownloadScreen(
                         Image(
                             painter = painterResource(TablerOutline.drawable.tabler_ic_check_outline),
                             contentDescription = null,
-                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary),
+                            colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.primary),
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(8.dp))
@@ -231,10 +227,11 @@ fun DouyinDownloadScreen(
                             text = "已解析",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(
+                            text = "重新解析",
                             onClick = {
                                 showInput = true
                                 media = null
@@ -242,9 +239,9 @@ fun DouyinDownloadScreen(
                                 selectedImage = 0
                                 result = null
                             },
-                        ) {
-                            Text("重新解析", fontSize = 12.sp)
-                        }
+                            minHeight = 32.dp,
+                            insideMargin = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        )
                     }
                 }
             }
@@ -354,23 +351,23 @@ private fun ProgressActionButton(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
+    val primaryColor = MiuixTheme.colorScheme.primary
+    val onPrimary = MiuixTheme.colorScheme.onPrimary
     val fraction = (progress ?: 0f).coerceIn(0f, 1f)
     val baseColor = when {
         downloading -> primaryColor.copy(alpha = 0.20f)
         primary -> primaryColor
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> MiuixTheme.colorScheme.surfaceContainer
     }
     val baseTextColor = when {
-        downloading -> MaterialTheme.colorScheme.onSurface
+        downloading -> MiuixTheme.colorScheme.onSurface
         primary -> onPrimary
-        else -> MaterialTheme.colorScheme.onSurface
+        else -> MiuixTheme.colorScheme.onSurface
     }
     val border = when {
         downloading -> BorderStroke(1.dp, primaryColor.copy(alpha = 0.5f))
         primary -> null
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        else -> BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine)
     }
     val text = if (downloading) {
         "$label ${(fraction * 100).roundToInt().coerceIn(0, 100)}%"
@@ -448,8 +445,8 @@ private fun DouyinPreview(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MiuixTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MiuixTheme.colorScheme.dividerLine),
     ) {
         Column(
             modifier = Modifier
@@ -462,7 +459,7 @@ private fun DouyinPreview(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 lineHeight = 20.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MiuixTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -470,7 +467,7 @@ private fun DouyinPreview(
                 Text(
                     text = media.author.ifBlank { "未知作者" },
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -479,14 +476,14 @@ private fun DouyinPreview(
                     Text(
                         text = "图集 ${media.imageUrls.size} 张",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MiuixTheme.colorScheme.primary,
                     )
                 } else {
                     media.qualityLabel?.let { label ->
                         Text(
                             text = "视频 · $label",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MiuixTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -513,13 +510,13 @@ private fun DouyinPreview(
                             Surface(
                                 onClick = { onSelectImage(index) },
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = MiuixTheme.colorScheme.surfaceContainerHigh,
                                 border = BorderStroke(
                                     if (selected) 2.dp else 1.dp,
                                     if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                        MiuixTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.outlineVariant
+                                        MiuixTheme.colorScheme.dividerLine
                                     },
                                 ),
                             ) {
@@ -539,7 +536,7 @@ private fun DouyinPreview(
                     Text(
                         text = "${selectedImage + 1} / ${media.imageUrls.size}",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             } else {
@@ -635,14 +632,14 @@ private fun DouyinPreview(
                                     },
                                 ),
                                 contentDescription = if (playing) "暂停" else "播放",
-                                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurface),
+                                colorFilter = ColorFilter.tint(MiuixTheme.colorScheme.onSurface),
                                 modifier = Modifier.size(24.dp),
                             )
                         }
                         Text(
                             text = formatClock(shown),
                             fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         PreviewSeekBar(
                             value = shown,
@@ -677,7 +674,7 @@ private fun DouyinPreview(
                         Text(
                             text = formatClock(duration),
                             fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
                 }
@@ -695,9 +692,9 @@ private fun PreviewSeekBar(
     onScrubEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val innerColor = MaterialTheme.colorScheme.surface
+    val primary = MiuixTheme.colorScheme.primary
+    val trackColor = MiuixTheme.colorScheme.surfaceVariant
+    val innerColor = MiuixTheme.colorScheme.surface
     val scrubStart by rememberUpdatedState(onScrubStart)
     val scrub by rememberUpdatedState(onScrub)
     val scrubEnd by rememberUpdatedState(onScrubEnd)
@@ -777,7 +774,7 @@ private fun RemoteImage(
         bitmap = DouyinDownloader.loadImage(url, maxSide)?.asImageBitmap()
     }
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = modifier.background(MiuixTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
         val current = bitmap
@@ -790,7 +787,7 @@ private fun RemoteImage(
             )
         } else if (showLoading) {
             CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
+                size = 24.dp,
                 strokeWidth = 2.dp,
             )
         }
