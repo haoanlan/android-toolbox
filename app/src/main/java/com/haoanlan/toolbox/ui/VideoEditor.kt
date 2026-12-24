@@ -737,7 +737,6 @@ fun RangeFilmstrip(
                     }
                 }
             }
-        }
 
         Canvas(Modifier.matchParentSize()) {
             val startX = size.width * startFraction
