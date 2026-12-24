@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateBottomPadding
-import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -160,8 +158,9 @@ private fun ToolboxApp(
         selectedId = null
     }
 
+    val backdropColor = MiuixTheme.colorScheme.background
     val backdrop = rememberLayerBackdrop {
-        drawRect(MiuixTheme.colorScheme.background)
+        drawRect(backdropColor)
         drawContent()
     }
 

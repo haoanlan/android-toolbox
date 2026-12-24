@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.haoanlan.toolbox"
-        minSdk = 26
+        minSdk = 33
         targetSdk = 35
         versionCode = 46
         versionName = "0.17.0-miuix1"
