@@ -111,7 +111,6 @@ private fun ensureGifName(raw: String): String {
     return withExt.ifBlank { "toolbox.gif" }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoToGifScreen(
     tool: Tool,
@@ -2702,7 +2701,6 @@ private fun findEmbeddedVideo(bytes: ByteArray): Pair<Int, Int>? {
     return start to bytes.size
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LiveToGifScreen(
     tool: Tool,
