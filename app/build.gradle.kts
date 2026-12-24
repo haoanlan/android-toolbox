@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace = "com.haoanlan.toolbox"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.haoanlan.toolbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "0.16.0"
+        versionCode = 46
+        versionName = "0.17.0-miuix1"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -89,6 +89,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("dev.ffmpegkit-maintained:ffmpeg-kit-min:8.1.9")
     implementation("androidx.media3:media3-exoplayer:1.5.1")
