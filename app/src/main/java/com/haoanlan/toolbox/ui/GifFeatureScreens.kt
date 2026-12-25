@@ -582,6 +582,9 @@ fun VideoToGifScreen(
         WindowBottomSheet(
             show = showSheet,
             title = "导出 GIF",
+            // 默认 insideMargin 是 24dp，叠加内容 20dp 会比页面「下一步」按钮窄一圈；
+            // 清零让内容按 20dp 边距铺开，与「下一步」同宽。
+            insideMargin = androidx.compose.ui.unit.DpSize(0.dp, 0.dp),
             onDismissRequest = { if (!busy) showSheet = false },
         ) {
             Column(
