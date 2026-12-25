@@ -78,9 +78,9 @@ internal object BgEffectConfig {
 
     private val OS3_PHONE_LIGHT = Config(
         points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
-        colors1 = floatArrayOf(0.94f, 0.92f, 0.93f, 1.00f, 0.90f, 0.87f, 0.88f, 1.00f, 0.82f, 0.78f, 0.79f, 1.00f, 0.67f, 0.67f, 0.73f, 1.00f),
-        colors2 = floatArrayOf(0.70f, 0.73f, 0.78f, 1.00f, 0.94f, 0.92f, 0.92f, 1.00f, 0.77f, 0.77f, 0.82f, 1.00f, 0.85f, 0.81f, 0.82f, 1.00f),
-        colors3 = floatArrayOf(0.91f, 0.88f, 0.89f, 1.00f, 0.70f, 0.72f, 0.77f, 1.00f, 0.93f, 0.93f, 0.95f, 1.00f, 0.66f, 0.69f, 0.75f, 1.00f),
+        colors1 = floatArrayOf(0.97f, 0.91f, 0.93f, 1.00f, 0.94f, 0.86f, 0.88f, 1.00f, 0.89f, 0.76f, 0.81f, 1.00f, 0.65f, 0.66f, 0.84f, 1.00f),
+        colors2 = floatArrayOf(0.65f, 0.73f, 0.88f, 1.00f, 0.97f, 0.91f, 0.93f, 1.00f, 0.75f, 0.77f, 0.90f, 1.00f, 0.90f, 0.79f, 0.83f, 1.00f),
+        colors3 = floatArrayOf(0.94f, 0.87f, 0.89f, 1.00f, 0.65f, 0.73f, 0.86f, 1.00f, 0.93f, 0.93f, 0.97f, 1.00f, 0.62f, 0.69f, 0.86f, 1.00f),
         colorInterpPeriod = 5.0f,
         lightOffset = 0.05f,
         saturateOffset = 0.45f,
@@ -120,11 +120,10 @@ internal object BgEffectConfig {
         pointOffset = 0.2f,
     )
 
-    internal fun get(
-        deviceType: DeviceType,
-        isDark: Boolean,
-        isOs3: Boolean,
-    ): Config = if (!isOs3) {
+    private fun lerpArr(a: FloatArray, b: FloatArray, t: Float): FloatArray =
+        FloatArray(a.size) { a[it] + (b[it] - a[it]) * t }
+
+    private fun base(deviceType: DeviceType, isDark: Boolean, isOs3: Boolean): Config = if (!isOs3) {
         when (deviceType) {
             DeviceType.PHONE -> if (!isDark) OS2_PHONE_LIGHT else OS2_PHONE_DARK
             DeviceType.PAD -> if (!isDark) OS2_PAD_LIGHT else OS2_PAD_DARK
@@ -134,5 +133,23 @@ internal object BgEffectConfig {
             DeviceType.PHONE -> if (!isDark) OS3_PHONE_LIGHT else OS3_PHONE_DARK
             DeviceType.PAD -> if (!isDark) OS3_PAD_LIGHT else OS3_PAD_DARK
         }
+    }
+
+    /** darkFraction 0 = 浅色预设，1 = 深色预设，中间值用于切换主题时的平滑插值。 */
+    internal fun get(deviceType: DeviceType, isOs3: Boolean, darkFraction: Float): Config {
+        val light = base(deviceType, false, isOs3)
+        val dark = base(deviceType, true, isOs3)
+        if (darkFraction <= 0f) return light
+        if (darkFraction >= 1f) return dark
+        return Config(
+            points = lerpArr(light.points, dark.points, darkFraction),
+            colors1 = lerpArr(light.colors1, dark.colors1, darkFraction),
+            colors2 = lerpArr(light.colors2, dark.colors2, darkFraction),
+            colors3 = lerpArr(light.colors3, dark.colors3, darkFraction),
+            colorInterpPeriod = light.colorInterpPeriod + (dark.colorInterpPeriod - light.colorInterpPeriod) * darkFraction,
+            lightOffset = light.lightOffset + (dark.lightOffset - light.lightOffset) * darkFraction,
+            saturateOffset = light.saturateOffset + (dark.saturateOffset - light.saturateOffset) * darkFraction,
+            pointOffset = light.pointOffset + (dark.pointOffset - light.pointOffset) * darkFraction,
+        )
     }
 }

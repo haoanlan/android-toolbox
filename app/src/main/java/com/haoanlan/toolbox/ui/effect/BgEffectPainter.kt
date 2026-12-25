@@ -28,7 +28,7 @@ internal class BgEffectPainter(
     private val pointsAnimBuffer = FloatArray(8)
 
     private var animTime = Float.NaN
-    private var isDarkCached: Boolean? = null
+    private var darkFractionCached: Float = Float.NaN
     private var deviceTypeCached: DeviceType? = null
 
     private var presetApplied = false
@@ -133,18 +133,18 @@ internal class BgEffectPainter(
         cachedTotalWidth = totalWidth
     }
 
-    fun updatePresetIfNeeded(deviceType: DeviceType, isDark: Boolean) {
-        if (presetApplied && isDarkCached == isDark && deviceTypeCached == deviceType) return
+    fun updatePresetIfNeeded(deviceType: DeviceType, darkFraction: Float) {
+        if (presetApplied && darkFractionCached == darkFraction && deviceTypeCached == deviceType) return
 
-        applyPreset(deviceType, isDark)
+        applyPreset(deviceType, darkFraction)
 
-        isDarkCached = isDark
+        darkFractionCached = darkFraction
         deviceTypeCached = deviceType
         presetApplied = true
     }
 
-    private fun applyPreset(deviceType: DeviceType, isDark: Boolean) {
-        val preset = BgEffectConfig.get(deviceType, isDark, isOs3)
+    private fun applyPreset(deviceType: DeviceType, darkFraction: Float) {
+        val preset = BgEffectConfig.get(deviceType, isOs3, darkFraction)
 
         runtimeShader.setFloatUniform("uPoints", preset.points)
         runtimeShader.setFloatUniform("uLightOffset", preset.lightOffset)

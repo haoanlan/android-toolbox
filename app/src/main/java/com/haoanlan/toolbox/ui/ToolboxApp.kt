@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -70,6 +71,7 @@ import com.composables.icons.tabler.outline.R as TablerOutline
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.allTools
 import com.haoanlan.toolbox.ui.theme.ToolboxTheme
+import com.haoanlan.toolbox.ui.theme.lerpColors
 import top.yukonga.miuix.kmp.basic.IconButton as MiuixIconButton
 import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -119,13 +121,24 @@ fun ToolboxRoot() {
         }
     }
 
-    val miuixController = remember(darkTheme) {
-        ThemeController(
-            colorSchemeMode = if (darkTheme) ColorSchemeMode.Dark else ColorSchemeMode.Light,
-            isDark = darkTheme,
-        )
+    val lightController = remember {
+        ThemeController(colorSchemeMode = ColorSchemeMode.Light, isDark = false)
     }
-    MiuixTheme(controller = miuixController) {
+    val darkController = remember {
+        ThemeController(colorSchemeMode = ColorSchemeMode.Dark, isDark = true)
+    }
+    val lightColors = lightController.currentColors()
+    val darkColors = darkController.currentColors()
+    // 深浅切换时逐字段插值配色，避免整屏颜色瞬间跳变
+    val themeFraction by animateFloatAsState(
+        targetValue = if (darkTheme) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "themeFraction",
+    )
+    val colors = remember(lightColors, darkColors, themeFraction) {
+        lerpColors(lightColors, darkColors, themeFraction)
+    }
+    MiuixTheme(colors = colors) {
         ToolboxTheme(darkTheme = darkTheme) {
             ToolboxApp(
                 darkTheme = darkTheme,

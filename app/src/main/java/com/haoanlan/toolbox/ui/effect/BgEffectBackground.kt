@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -29,7 +30,7 @@ import kotlin.math.floor
 @Composable
 fun BgEffectBackground(
     dynamicBackground: Boolean,
-    isDarkTheme: Boolean,
+    darkFraction: Float,
     modifier: Modifier = Modifier,
     bgModifier: Modifier = Modifier,
     isFullSize: Boolean = false,
@@ -50,20 +51,20 @@ fun BgEffectBackground(
         val deviceType = DeviceType.PHONE
         val painter = remember(isOs3Effect) { BgEffectPainter(isOs3Effect) }
 
-        val preset = remember(deviceType, isDarkTheme, isOs3Effect) {
-            BgEffectConfig.get(deviceType, isDarkTheme, isOs3Effect)
+        // darkFraction 随主题切换动画变化，预设每一帧都会不同；避免它重启颜色循环
+        val preset = remember(deviceType, darkFraction, isOs3Effect) {
+            BgEffectConfig.get(deviceType, isOs3Effect, darkFraction)
         }
+        val currentPreset by rememberUpdatedState(preset)
 
         val colorStage = remember { Animatable(0f) }
 
-        LaunchedEffect(dynamicBackground, preset) {
+        LaunchedEffect(dynamicBackground) {
             if (!dynamicBackground) return@LaunchedEffect
-            val animatesColors = preset.colors1 !== preset.colors2 || preset.colors2 !== preset.colors3
-            if (!animatesColors) return@LaunchedEffect
 
             var targetStage = floor(colorStage.value) + 1f
             while (isActive) {
-                delay((preset.colorInterpPeriod * 500).toLong())
+                delay((currentPreset.colorInterpPeriod * 500).toLong())
                 colorStage.animateTo(
                     targetValue = targetStage,
                     animationSpec = spring(dampingRatio = 0.9f, stiffness = 35f),
@@ -80,7 +81,7 @@ fun BgEffectBackground(
                     painter = painter,
                     preset = preset,
                     deviceType = deviceType,
-                    isDarkTheme = isDarkTheme,
+                    darkFraction = darkFraction,
                     surface = surface,
                     effectBackground = effectBackground,
                     isFullSize = isFullSize,

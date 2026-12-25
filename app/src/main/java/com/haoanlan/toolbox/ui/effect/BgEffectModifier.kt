@@ -18,7 +18,7 @@ internal fun Modifier.bgEffectDraw(
     painter: BgEffectPainter,
     preset: BgEffectConfig.Config,
     deviceType: DeviceType,
-    isDarkTheme: Boolean,
+    darkFraction: Float,
     surface: Color,
     effectBackground: Boolean,
     isFullSize: Boolean,
@@ -29,7 +29,7 @@ internal fun Modifier.bgEffectDraw(
     painter = painter,
     preset = preset,
     deviceType = deviceType,
-    isDarkTheme = isDarkTheme,
+    darkFraction = darkFraction,
     surface = surface,
     effectBackground = effectBackground,
     isFullSize = isFullSize,
@@ -42,7 +42,7 @@ private data class BgEffectElement(
     val painter: BgEffectPainter,
     val preset: BgEffectConfig.Config,
     val deviceType: DeviceType,
-    val isDarkTheme: Boolean,
+    val darkFraction: Float,
     val surface: Color,
     val effectBackground: Boolean,
     val isFullSize: Boolean,
@@ -55,7 +55,7 @@ private data class BgEffectElement(
         painter = painter,
         preset = preset,
         deviceType = deviceType,
-        isDarkTheme = isDarkTheme,
+        darkFraction = darkFraction,
         surface = surface,
         effectBackground = effectBackground,
         isFullSize = isFullSize,
@@ -69,7 +69,7 @@ private data class BgEffectElement(
             painter = painter,
             preset = preset,
             deviceType = deviceType,
-            isDarkTheme = isDarkTheme,
+            darkFraction = darkFraction,
             surface = surface,
             effectBackground = effectBackground,
             isFullSize = isFullSize,
@@ -84,7 +84,7 @@ private class BgEffectNode(
     private var painter: BgEffectPainter,
     private var preset: BgEffectConfig.Config,
     private var deviceType: DeviceType,
-    private var isDarkTheme: Boolean,
+    private var darkFraction: Float,
     private var surface: Color,
     private var effectBackground: Boolean,
     private var isFullSize: Boolean,
@@ -111,7 +111,7 @@ private class BgEffectNode(
         painter: BgEffectPainter,
         preset: BgEffectConfig.Config,
         deviceType: DeviceType,
-        isDarkTheme: Boolean,
+        darkFraction: Float,
         surface: Color,
         effectBackground: Boolean,
         isFullSize: Boolean,
@@ -122,7 +122,7 @@ private class BgEffectNode(
         this.painter = painter
         this.preset = preset
         this.deviceType = deviceType
-        this.isDarkTheme = isDarkTheme
+        this.darkFraction = darkFraction
         this.surface = surface
         this.effectBackground = effectBackground
         this.isFullSize = isFullSize
@@ -173,7 +173,7 @@ private class BgEffectNode(
 
                 painter.updateResolution(size.width, size.height)
                 painter.updateBoundIfNeeded(drawHeight, size.height, size.width)
-                painter.updatePresetIfNeeded(deviceType, isDarkTheme)
+                painter.updatePresetIfNeeded(deviceType, darkFraction)
                 painter.updateColors(preset, colorStage())
                 painter.updateAnimTime(animTime)
                 painter.updatePointsAnim(animTime, preset)

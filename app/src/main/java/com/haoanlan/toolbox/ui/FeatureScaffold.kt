@@ -2,6 +2,9 @@ package com.haoanlan.toolbox.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,9 +26,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +48,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
+import kotlin.math.roundToInt
 
 data class UiResult(val text: String, val error: Boolean)
 
@@ -177,7 +184,69 @@ fun PrimaryActionButton(
     busy: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    progress: Float? = null,
 ) {
+    if (busy && progress != null) {
+        // 进度态：按钮底色填充 + 文字反色，跟下载按钮同一套观感
+        val shape = RoundedCornerShape(16.dp)
+        val primary = MiuixTheme.colorScheme.primary
+        val onPrimary = MiuixTheme.colorScheme.onPrimary
+        val fraction = progress.coerceIn(0f, 1f)
+        val label = "$text ${(fraction * 100).roundToInt().coerceIn(0, 100)}%"
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(shape)
+                .background(primary.copy(alpha = 0.18f))
+                .border(BorderStroke(1.dp, primary.copy(alpha = 0.5f)), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithContent {
+                            clipRect(right = size.width * fraction) {
+                                this@drawWithContent.drawContent()
+                            }
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(primary),
+                    )
+                }
+            }
+            Text(
+                text = label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            if (fraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawWithContent {
+                            clipRect(right = size.width * fraction) {
+                                this@drawWithContent.drawContent()
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = onPrimary,
+                    )
+                }
+            }
+        }
+        return
+    }
     Button(
         onClick = onClick,
         enabled = enabled && !busy,

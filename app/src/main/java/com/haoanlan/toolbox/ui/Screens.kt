@@ -24,7 +24,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -94,6 +97,12 @@ fun ToolboxHome(
     )
     val scope = rememberCoroutineScope()
     val currentTab = pagerState.currentPage
+    // 与 ToolboxRoot 配色插值同节奏，动态背景的预设跟着深浅切换一起过渡
+    val darkFraction by animateFloatAsState(
+        targetValue = if (darkTheme) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "homeDarkFraction",
+    )
 
     LaunchedEffect(pagerState.currentPage) {
         onTabSelected(pagerState.currentPage)
@@ -161,11 +170,11 @@ fun ToolboxHome(
             // 动态背景只在这一层创建一次：切 tab 只换 pager 里的内容，shader 动画不重建、不断档。
             BgEffectBackground(
                 dynamicBackground = true,
-                isDarkTheme = darkTheme,
+                darkFraction = darkFraction,
                 modifier = Modifier.fillMaxSize(),
                 isFullSize = true,
-                // 压住饱和度与强度：只留一层很淡的流体质感，别抢内容
-                alpha = { 0.40f },
+                // 浅色很淡、只当流动的柔光；深色预设自身颜色深、alpha 低，需要更高叠加才看得见
+                alpha = { 0.50f + 0.40f * darkFraction },
             ) {
                 HorizontalPager(
                     state = pagerState,
@@ -353,7 +362,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix16",
+                    text = "v0.17.0-miuix17",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )

@@ -141,7 +141,9 @@ fun VideoToGifScreen(
     var fps by rememberSaveable { mutableIntStateOf(10) }
     var showSheet by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableStateOf<Float?>(null) }
     var result by remember { mutableStateOf<UiResult?>(null) }
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -549,7 +551,8 @@ fun VideoToGifScreen(
         }
     }
 
-    if (showSheet && picked != null && info != null) {
+    // 不用 if (showSheet) 包住，否则点击空白关闭时整棵弹窗直接离开组合，退出动画没了
+    if (picked != null && info != null) {
         val cropFrame = ratio?.let {
             cropFrameFor(
                 info.displayWidth.toFloat() / info.displayHeight.toFloat(),
@@ -710,6 +713,7 @@ fun VideoToGifScreen(
                     text = "生成 GIF",
                     enabled = filename.isNotBlank() && endMs > startMs,
                     busy = busy,
+                    progress = exportProgress,
                     onClick = {
                         if (!busy) {
                             val file = picked
@@ -717,6 +721,7 @@ fun VideoToGifScreen(
                                 scope.launch {
                                     busy = true
                                     result = null
+                                    exportProgress = 0f
                                     try {
                                         val name = videoToGif(
                                             context = context,
@@ -731,12 +736,16 @@ fun VideoToGifScreen(
                                             outH = outH,
                                             fps = fps,
                                             displayName = ensureGifName(filename),
+                                            onProgress = { value ->
+                                                mainHandler.post { exportProgress = value }
+                                            },
                                         )
                                         result = UiResult("已保存到 相册/工具箱：$name", false)
                                     } catch (t: Throwable) {
                                         result = UiResult("生成失败：${t.describe()}", true)
                                     } finally {
                                         busy = false
+                                        exportProgress = null
                                     }
                                 }
                             }
@@ -951,11 +960,14 @@ private suspend fun videoToGif(
     outH: Int,
     fps: Int,
     displayName: String,
+    onProgress: (Float) -> Unit = {},
 ): String = withContext(Dispatchers.IO) {
     val work = MediaFiles.newWorkDir(context)
     try {
+        onProgress(0.04f)
         val input = File(work, "input${MediaFiles.extensionFor(context, picked)}")
         MediaFiles.copyUriToFile(context, picked.uri, input)
+        onProgress(0.10f)
         val filters = buildList {
             if (cropW != null && cropH != null) {
                 add("crop=$cropW:$cropH:${cropX ?: 0}:${cropY ?: 0}")
@@ -967,12 +979,16 @@ private suspend fun videoToGif(
             ",split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse"
         val rawGif = File(work, "raw.gif")
         val command = "-y -ss $startSec -i ${input.absolutePath} -t $durationSec -vf $filter -loop 0 ${rawGif.absolutePath}"
-        FFmpegRunner.run(command).getOrThrow()
+        FFmpegRunner.runWithProgress(command, (durationSec * 1000).toLong()) { fraction ->
+            onProgress(0.10f + 0.78f * fraction)
+        }.getOrThrow()
+        onProgress(0.90f)
         if (!rawGif.exists() || rawGif.length() == 0L) {
             error("没有生成 GIF")
         }
         val output = File(work, "out.gif")
         val optimized = optimizeGif(context, rawGif, output)
+        onProgress(0.96f)
         val result = if (optimized) output else rawGif
         MediaFiles.saveFile(
             context = context,
