@@ -44,6 +44,7 @@ import com.haoanlan.toolbox.R
 import com.haoanlan.toolbox.Tool
 import com.haoanlan.toolbox.gifTools
 import com.haoanlan.toolbox.videoTools
+import com.haoanlan.toolbox.ui.effect.BgEffectBackground
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -155,34 +156,41 @@ fun ToolboxHome(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
-                .background(MiuixTheme.colorScheme.surface),
+                .layerBackdrop(backdrop),
         ) {
-            HorizontalPager(
-                state = pagerState,
+            // 动态背景只在这一层创建一次：切 tab 只换 pager 里的内容，shader 动画不重建、不断档。
+            BgEffectBackground(
+                dynamicBackground = true,
+                isDarkTheme = darkTheme,
                 modifier = Modifier.fillMaxSize(),
-                beyondViewportPageCount = 1,
-            ) { page ->
-                when (page) {
-                    0 -> VideoToolsContent(
-                        onOpen = onOpen,
-                        listState = listStates[0],
-                        scrollBehavior = scrollBehaviors[0],
-                        contentPadding = pagePadding,
-                    )
-                    1 -> GifToolsContent(
-                        onOpen = onOpen,
-                        listState = listStates[1],
-                        scrollBehavior = scrollBehaviors[1],
-                        contentPadding = pagePadding,
-                    )
-                    else -> SettingsContent(
-                        themeMode = themeMode,
-                        onThemeModeChange = onThemeModeChange,
-                        listState = listStates[2],
-                        scrollBehavior = scrollBehaviors[2],
-                        contentPadding = pagePadding,
-                    )
+                isFullSize = true,
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize(),
+                    beyondViewportPageCount = 1,
+                ) { page ->
+                    when (page) {
+                        0 -> VideoToolsContent(
+                            onOpen = onOpen,
+                            listState = listStates[0],
+                            scrollBehavior = scrollBehaviors[0],
+                            contentPadding = pagePadding,
+                        )
+                        1 -> GifToolsContent(
+                            onOpen = onOpen,
+                            listState = listStates[1],
+                            scrollBehavior = scrollBehaviors[1],
+                            contentPadding = pagePadding,
+                        )
+                        else -> SettingsContent(
+                            themeMode = themeMode,
+                            onThemeModeChange = onThemeModeChange,
+                            listState = listStates[2],
+                            scrollBehavior = scrollBehaviors[2],
+                            contentPadding = pagePadding,
+                        )
+                    }
                 }
             }
         }
@@ -343,7 +351,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix12",
+                    text = "v0.17.0-miuix14",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
