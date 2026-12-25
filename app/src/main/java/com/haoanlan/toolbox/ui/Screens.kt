@@ -174,7 +174,7 @@ fun ToolboxHome(
                 modifier = Modifier.fillMaxSize(),
                 isFullSize = true,
                 // 浅色很淡、只当流动的柔光；深色预设自身颜色深、alpha 低，需要更高叠加才看得见
-                alpha = { 0.50f + 0.40f * darkFraction },
+                alpha = { 0.50f + 0.50f * darkFraction },
             ) {
                 HorizontalPager(
                     state = pagerState,
@@ -362,7 +362,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix17",
+                    text = "v0.17.0-miuix18",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
