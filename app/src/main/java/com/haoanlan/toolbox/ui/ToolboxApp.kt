@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -132,7 +133,7 @@ fun ToolboxRoot() {
     // 深浅切换时逐字段插值配色，避免整屏颜色瞬间跳变
     val themeFraction by animateFloatAsState(
         targetValue = if (darkTheme) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
         label = "themeFraction",
     )
     val colors = remember(lightColors, darkColors, themeFraction) {

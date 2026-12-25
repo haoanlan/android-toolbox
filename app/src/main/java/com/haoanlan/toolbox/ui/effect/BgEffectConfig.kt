@@ -89,9 +89,9 @@ internal object BgEffectConfig {
 
     private val OS3_PHONE_DARK = Config(
         points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
-        colors1 = floatArrayOf(0.26f, 0.26f, 0.26f, 0.40f, 0.29f, 0.29f, 0.29f, 0.50f, 0.47f, 0.47f, 0.47f, 0.50f, 0.29f, 0.29f, 0.29f, 0.40f),
-        colors2 = floatArrayOf(0.28f, 0.28f, 0.28f, 0.50f, 0.36f, 0.36f, 0.36f, 0.50f, 0.32f, 0.32f, 0.32f, 0.50f, 0.29f, 0.29f, 0.29f, 0.50f),
-        colors3 = floatArrayOf(0.40f, 0.40f, 0.40f, 0.40f, 0.31f, 0.31f, 0.31f, 0.50f, 0.38f, 0.38f, 0.38f, 0.50f, 0.28f, 0.28f, 0.28f, 0.60f),
+        colors1 = floatArrayOf(0.28f, 0.24f, 0.48f, 0.40f, 0.32f, 0.27f, 0.40f, 0.50f, 0.31f, 0.50f, 0.60f, 0.50f, 0.26f, 0.28f, 0.48f, 0.40f),
+        colors2 = floatArrayOf(0.25f, 0.27f, 0.46f, 0.50f, 0.45f, 0.33f, 0.46f, 0.50f, 0.26f, 0.32f, 0.50f, 0.50f, 0.23f, 0.29f, 0.46f, 0.50f),
+        colors3 = floatArrayOf(0.45f, 0.37f, 0.50f, 0.40f, 0.32f, 0.29f, 0.42f, 0.50f, 0.47f, 0.35f, 0.46f, 0.50f, 0.26f, 0.28f, 0.44f, 0.60f),
         colorInterpPeriod = 8.0f,
         lightOffset = 0.0f,
         saturateOffset = 0.17f,

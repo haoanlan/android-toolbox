@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -100,7 +101,7 @@ fun ToolboxHome(
     // 与 ToolboxRoot 配色插值同节奏，动态背景的预设跟着深浅切换一起过渡
     val darkFraction by animateFloatAsState(
         targetValue = if (darkTheme) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
         label = "homeDarkFraction",
     )
 
@@ -362,7 +363,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix18",
+                    text = "v0.17.0-miuix19",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
