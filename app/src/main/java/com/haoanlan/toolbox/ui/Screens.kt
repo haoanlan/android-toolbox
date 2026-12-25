@@ -363,7 +363,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix19",
+                    text = "v0.17.0-miuix20",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )
