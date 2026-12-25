@@ -164,6 +164,8 @@ fun ToolboxHome(
                 isDarkTheme = darkTheme,
                 modifier = Modifier.fillMaxSize(),
                 isFullSize = true,
+                // 压住饱和度与强度：只留一层很淡的流体质感，别抢内容
+                alpha = { 0.45f },
             ) {
                 HorizontalPager(
                     state = pagerState,
@@ -351,7 +353,7 @@ private fun SettingsContent(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "v0.17.0-miuix14",
+                    text = "v0.17.0-miuix15",
                     style = MiuixTheme.textStyles.footnote2,
                     color = colors.onSurfaceVariantSummary,
                 )

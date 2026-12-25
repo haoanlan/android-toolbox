@@ -82,8 +82,8 @@ internal object BgEffectConfig {
         colors2 = floatArrayOf(0.58f, 0.74f, 1.0f, 1.0f, 1.0f, 0.9f, 0.93f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.97f, 0.77f, 0.84f, 1.0f),
         colors3 = floatArrayOf(0.98f, 0.86f, 0.9f, 1.0f, 0.6f, 0.73f, 0.98f, 1.0f, 0.92f, 0.93f, 1.0f, 1.0f, 0.56f, 0.69f, 1.0f, 1.0f),
         colorInterpPeriod = 5.0f,
-        lightOffset = 0.1f,
-        saturateOffset = 0.2f,
+        lightOffset = 0.05f,
+        saturateOffset = 0.45f,
         pointOffset = 0.2f,
     )
 
